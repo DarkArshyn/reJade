@@ -447,12 +447,25 @@ impl ApplicationHandler for App {
                 }
                 p.prince_step(
                     if self.smoke && (60..65).contains(&self.frames) {
-                        [1., 1.]
+                        if self.frames == 61 || self.frames == 64 {
+                            [0., 0.]
+                        } else {
+                            [1., 1.]
+                        }
                     } else {
                         self.step_input.axis()
                     },
                     step_enabled,
-                    if self.smoke { 0.5 } else { f64::from(elapsed) },
+                    if self.smoke {
+                        match self.frames {
+                            60 => 0.08,
+                            61 => 0.016,
+                            62 => 0.1,
+                            _ => 0.5,
+                        }
+                    } else {
+                        f64::from(elapsed)
+                    },
                     self.native_menu
                         .as_ref()
                         .map(|m| m.camera())

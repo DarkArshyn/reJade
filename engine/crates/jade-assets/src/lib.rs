@@ -135,7 +135,50 @@ impl Scene {
                         clips.push(data);
                     }
                     actor.load_locomotion([&clips[0], &clips[1], &clips[2]])?;
-                    eprintln!("Continuous source clips enabled: start/walk/stop/rest. Descriptor cadence; native rate modulation, transition blending and collisions not reproduced.");
+                    eprintln!("Continuous source clips enabled: start/walk/stop/rest. Descriptor cadence; optional .blend adds bounded source transitions. General rate modulation and collisions remain unimplemented; optional .release enables the measured keyboard-release branch.");
+                }
+                match std::fs::File::open(path.with_extension("blend")) {
+                    Ok(file) => {
+                        let mut data = Vec::new();
+                        file.take(33).read_to_end(&mut data)?;
+                        actor.load_movement_blend(&data)?;
+                        eprintln!("Source transition words enabled; 125 Hz diagnostic blend clock. Turn selection and collision remain unverified.");
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                    Err(e) => return Err(e),
+                }
+                match std::fs::File::open(path.with_extension("release")) {
+                    Ok(file) => {
+                        let mut data = Vec::new();
+                        file.take(32 * 1024 * 1024 + 1).read_to_end(&mut data)?;
+                        actor.load_release(&data)?;
+                        eprintln!("Action-3 keyboard release enabled: native input filter, cadence and exit predicate; channel 1 only.");
+                    }
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                    Err(e) => return Err(e),
+                }
+                if path.with_extension("turn7").exists() {
+                    let mut clips = Vec::new();
+                    for ext in ["turn7", "turn8", "turn10"] {
+                        let mut data = Vec::new();
+                        std::fs::File::open(path.with_extension(ext))?
+                            .take(32 * 1024 * 1024 + 1)
+                            .read_to_end(&mut data)?;
+                        clips.push(data);
+                    }
+                    actor.load_turns([&clips[0], &clips[1], &clips[2]])?;
+                    eprintln!("Stationary native turn 7 enabled; moving turns require additional sidecars.");
+                }
+                if path.with_extension("turn11").exists() {
+                    let mut clips = Vec::new();
+                    for ext in ["turn11", "turn12", "turn13"] {
+                        let mut data = Vec::new();
+                        std::fs::File::open(path.with_extension(ext))?
+                            .take(32 * 1024 * 1024 + 1).read_to_end(&mut data)?;
+                        clips.push(data);
+                    }
+                    actor.load_moving_turns([&clips[0], &clips[1], &clips[2]])?;
+                    eprintln!("Source moving turn 11 and bridges 12/13 enabled; rapid reversal 14 remains unsupported.");
                 }
                 match std::fs::File::open(path.with_extension("idle")) {
                     Ok(file) => {

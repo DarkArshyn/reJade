@@ -1,9 +1,30 @@
 //! Opt-in source clips with optional continuous walking. Not the complete native controller.
 use super::{multiply, Actor, Matrix};
 use crate::invalid;
-use std::{cell::Cell, io};
+use std::{
+    cell::{Cell, RefCell},
+    io,
+};
+mod blend;
+mod release;
+mod turn;
+use blend::Blend;
+use release::ReleaseControl;
 pub(super) struct Step {
     pub clip: Box<Actor>,
+    pub words: Option<[u32; 6]>,
+    pub release: Option<Box<Actor>>,
+    pub turns: Option<[Box<Actor>; 3]>,
+    turn_mode: Cell<usize>,
+    turn_speed: Cell<f32>,
+    turn_clock: Cell<f64>,
+    last_moving_turn: Cell<Option<f64>>,
+    unsupported_turn: Cell<bool>,
+    pub moving_turns: Option<[Box<Actor>; 3]>,
+    control: Cell<ReleaseControl>,
+    blend: RefCell<Option<Blend>>,
+    pub seed: RefCell<Option<Vec<Matrix>>>,
+    pub accumulator: Cell<f64>,
     pub locomotion: Option<[Box<Actor>; 3]>,
     pub phase: Cell<usize>,
     pub seconds: Cell<Option<f64>>,
@@ -27,6 +48,19 @@ impl Actor {
         }
         self.step = Some(Step {
             clip: Box::new(clip),
+            words: None,
+            release: None,
+            turns: None,
+            turn_mode: Cell::new(0),
+            turn_speed: Cell::new(0.),
+            turn_clock: Cell::new(0.),
+            last_moving_turn: Cell::new(None),
+            unsupported_turn: Cell::new(false),
+            moving_turns: None,
+            control: Cell::new(ReleaseControl::default()),
+            blend: RefCell::new(None),
+            seed: RefCell::new(None),
+            accumulator: Cell::new(0.),
             locomotion: None,
             phase: Cell::new(0),
             seconds: Cell::new(None),
@@ -59,6 +93,103 @@ impl Actor {
         step.locomotion = Some(clips.try_into().ok().unwrap());
         Ok(())
     }
+    pub fn load_movement_blend(&mut self, data: &[u8]) -> io::Result<()> {
+        let step = self
+            .step
+            .as_mut()
+            .ok_or_else(|| invalid("Blend requires movement clips"))?;
+        if data.len() != 32 || &data[..8] != b"OJBLD001" || step.locomotion.is_none() {
+            return Err(invalid("Invalid bounded movement blend"));
+        }
+        let words: [u32; 6] = std::array::from_fn(|i| {
+            u32::from_le_bytes(data[8 + i * 4..12 + i * 4].try_into().unwrap())
+        });
+        if words
+            != [
+                0x0a000010, 0x0c4a0011, 0x0a080011, 0x06000010, 0x0a400001, 0x0a100004,
+            ]
+        {
+            return Err(invalid("Unverified movement transition map"));
+        }
+        step.words = Some(words);
+        Ok(())
+    }
+    /// Bounded action-3 channel 1, for the captured binary-key release branch only.
+    pub fn load_release(&mut self, data: &[u8]) -> io::Result<()> {
+        let step = self
+            .step
+            .as_mut()
+            .ok_or_else(|| invalid("Release requires movement clips"))?;
+        let clip = Actor::decode(data, self.vertices.len())?;
+        if step.words.is_none()
+            || (clip.rate, clip.duration) != (15., 38.)
+            || clip.bones.len() != 63
+            || clip
+                .bones
+                .iter()
+                .zip(&step.clip.bones)
+                .any(|(a, b)| a.parent != b.parent || a.local != b.local)
+        {
+            return Err(invalid("Incompatible action-3 release clip"));
+        }
+        step.release = Some(Box::new(clip));
+        Ok(())
+    }
+    pub fn load_turns(&mut self, data: [&[u8]; 3]) -> io::Result<()> {
+        let step = self
+            .step
+            .as_mut()
+            .ok_or_else(|| invalid("Turns require movement clips"))?;
+        if step.release.is_none() {
+            return Err(invalid("Turns require release controller"));
+        }
+        let mut clips = Vec::new();
+        for (bytes, duration) in data.into_iter().zip([2., 5., 5.]) {
+            let clip = Actor::decode(bytes, self.vertices.len())?;
+            if clip.rate != 15.
+                || clip.duration != duration
+                || clip.bones.len() != 63
+                || clip
+                    .bones
+                    .iter()
+                    .zip(&step.clip.bones)
+                    .any(|(a, b)| a.parent != b.parent || a.local != b.local)
+            {
+                return Err(invalid("Incompatible bounded turn clip"));
+            }
+            clips.push(Box::new(clip));
+        }
+        step.turns = Some(clips.try_into().ok().unwrap());
+        Ok(())
+    }
+    /// Optional source turn 11 and its stop/continue bridges (12, 13).
+    pub fn load_moving_turns(&mut self, data: [&[u8]; 3]) -> io::Result<()> {
+        let step = self
+            .step
+            .as_mut()
+            .ok_or_else(|| invalid("Moving turns require movement"))?;
+        if step.turns.is_none() {
+            return Err(invalid("Moving turns require stationary turns"));
+        }
+        let mut clips = Vec::new();
+        for (bytes, duration) in data.into_iter().zip([2., 6., 9.]) {
+            let clip = Actor::decode(bytes, self.vertices.len())?;
+            if clip.rate != 15.
+                || clip.duration != duration
+                || clip.bones.len() != 63
+                || clip
+                    .bones
+                    .iter()
+                    .zip(&step.clip.bones)
+                    .any(|(a, b)| a.parent != b.parent || a.local != b.local)
+            {
+                return Err(invalid("Incompatible moving turn clip"));
+            }
+            clips.push(Box::new(clip));
+        }
+        step.moving_turns = Some(clips.try_into().ok().unwrap());
+        Ok(())
+    }
     pub fn has_step(&self) -> bool {
         self.step.is_some()
     }
@@ -69,13 +200,25 @@ impl Actor {
             if step.seconds.replace(None).is_some() {
                 *self.sheath_cursor.borrow_mut() = None;
             }
+            step.blend.borrow_mut().take();
+            step.accumulator.set(0.);
+            step.control.set(ReleaseControl::default());
+            step.turn_mode.set(0);
+            step.turn_speed.set(0.);
+            step.turn_clock.set(0.);
+            step.last_moving_turn.set(None);
+            step.unsupported_turn.set(false);
             step.phase.set(0);
             step.yaw.set(0.);
             step.offset.set([0.; 3]);
             return;
         }
         if step.locomotion.is_some() {
-            step.advance_locomotion(direction, dt);
+            if step.words.is_some() {
+                step.advance_blended(direction, dt);
+            } else {
+                step.advance_locomotion(direction, dt);
+            }
             return;
         }
         let Some(direction) = normalized(direction) else {
@@ -108,7 +251,17 @@ impl Actor {
 }
 impl Step {
     fn active_clip(&self) -> &Actor {
-        if self.phase.get() == 0 {
+        if self.phase.get() >= 9 {
+            &self.moving_turns.as_ref().unwrap()[self.phase.get() - 9]
+        } else if self.phase.get() >= 5 {
+            &self.turns.as_ref().unwrap()[match self.phase.get() {
+                5 => 0,
+                7 => 2,
+                _ => 1,
+            }]
+        } else if self.phase.get() == 4 {
+            self.release.as_ref().unwrap()
+        } else if self.phase.get() == 0 {
             &self.clip
         } else {
             &self.locomotion.as_ref().unwrap()[self.phase.get() - 1]
@@ -169,6 +322,9 @@ impl Step {
             .map_or([0.; 3], |t| t.sample(tick)[..3].try_into().unwrap())
     }
     pub fn pose(&self, seconds: f64) -> Vec<Matrix> {
+        if self.words.is_some() {
+            return self.blended_world(seconds);
+        }
         let world = self.active_clip().base_world_inner(seconds, true);
         let root = world[62][3];
         let yaw = self.yaw.get();

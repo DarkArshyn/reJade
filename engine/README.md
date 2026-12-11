@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Developer guide](../README-dev.md) · [Research observations](../docs/observations/)
 
-**Documentation snapshot: 2026-12-04**
+**Documentation snapshot: 2026-12-11**
 
 The `engine/` directory contains OpenJade's experimental native engine implementation, developed in **Rust** with **Vulkan** rendering through `ash`.
 
@@ -462,7 +462,7 @@ The current diagnostic evaluates 62 body bones and 35 transform channels from an
 
 The source-backed dagger controller and animated-normal lighting also run in a prepared balcony scene. Lighting parameters retain capture provenance. Native startup/loop timing, other secondary controllers, complete equipment behavior, general scene-light loading and gameplay remain incomplete.
 
-This remains a diagnostic integration, not a complete playable Prince implementation. The optional source movement package supports four arrows and diagonals, distinct start/walk/stop/rest clips, accumulated walking loops and reset on return. Descriptor cadences are used; native rate modulation, transition blending, turn-clip selection and collision response remain unimplemented. See the [keyboard-controlled source movement workflow](../README-dev.md#optional-keyboard-controlled-source-step).
+This remains a diagnostic integration, not a complete playable Prince implementation. The optional source movement package supports four arrows and diagonals, distinct start/walk/stop/rest clips, accumulated walking loops and reset on return. Descriptor cadences are used; the optional `.blend` package adds source-word clip mixing and phase alignment. The optional `.release` sidecar adds action 3 with its measured cadence and filtered-input exit through stop 17; see [validation and limits](../docs/observations/2026-12-10-prince-action3-release.md). Optional turn sidecars add stationary action 7 and moving action 11 with source continuation clips; see [turn evidence and limitations](../docs/observations/2026-12-11-prince-native-turns.md). Rapid reversal 14 remains unsupported and explicitly pauses diagnostic movement until key release. General rate modulation, full turn selection and collision response remain incomplete. See the [keyboard-controlled source movement workflow](../README-dev.md#optional-keyboard-controlled-source-step).
 
 #### Prince of Persia: Warrior Within (2004)
 
@@ -525,6 +525,8 @@ Examples include:
 - `.actor`, `.sheath` and `.actorlight` for Prince animation, constrained equipment and animated-normal lighting.
 - `.placement` for a bounded actor vertex range and rigid scene placement.
 - `.idle` for optional source-backed Prince idle sequencing and the additional animation clip.
+- `.blend` for six validated original transition words (see [blend evidence](../docs/observations/2026-12-04-prince-locomotion-blend.md)).
+
 - `.step` for the optional action-16 start clip; `.walk`, `.stop` and `.rest` together enable continuous source-clip playback. This does not implement the complete native locomotion controller.
 
 See [actor sidecar formats](../docs/formats/actor-diagnostic-sidecars.md).

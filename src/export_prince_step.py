@@ -31,26 +31,36 @@ def export(actor, output, sources, action=16):
         at += 12+20*count
         if at > len(data):
             raise ValueError("Truncated actor")
-    if action not in (1, 4, 16, 17):
+    if action not in (1, 3, 4, 7, 8, 10, 11, 12, 13, 16, 17):
         raise ValueError("Unsupported action")
     descriptor_key = struct.unpack_from("<I", resources.get(0x2D000ACC), action*4)[0]
     descriptor = resources.get(descriptor_key)
-    clip_key = struct.unpack_from("<I", descriptor, 2)[0]
+    # Keyboard release action 3 uses channel 1 with unit weight in all six captures.
+    channel = 1 if action == 3 else 0
+    clip_key = struct.unpack_from("<I", descriptor, 2 + 4*channel)[0]
     rate = struct.unpack_from("<f", descriptor, 34)[0]
     clip = resources.get(clip_key)
     opaque = b""
-    if action == 4:
-        # Bounded observation, NOT a generic instruction-track decoder.
-        if clip_key != 0x2D000AD2 or len(clip) != 3454 or struct.unpack_from("<HHII", clip, 3282) != (0x4013, 65535, 136, 0):
+    if action in (3, 4, 8, 11, 12, 13):
+        # Bounded observed transform prefix; instruction tracks remain opaque.
+        key, size, end, count, tail = {
+            3:(0x057CC975,7033,0x1acd,39,(0x4013,65535,136,0)),
+            4:(0x2D000AD2,3454,3282,39,(0x4013,65535,136,0)),
+            8:(0x33000AD6,2383,0x903,39,(0x4014,65535,52,0)),
+            11:(0x2D000AD9,1725,0x661,39,(0x4013,65535,68,0)),
+            12:(0x057CC8AC,3062,0xb9a,40,(0x4017,65535,68,0)),
+            13:(0x057CC8AB,3334,0xc5a,39,(0x4017,65535,136,0)),
+        }[action]
+        if clip_key != key or len(clip) != size or struct.unpack_from("<HHII", clip, end) != tail:
             raise ValueError("Unrecognized locomotion instruction track")
-        if struct.unpack_from("<HH", clip) != (39, 2):
+        if struct.unpack_from("<HH", clip) != (count, 2):
             raise ValueError("Unexpected locomotion track count")
-        opaque = clip[3282:]
-        tracks = decode_tracks(struct.pack("<H", 38) + clip[2:3282])
+        opaque = clip[end:]
+        tracks = decode_tracks(struct.pack("<H", count-1) + clip[2:end])
     else:
         tracks = decode_tracks(clip)
     duration = max(t["duration_ticks"] for t in tracks)
-    if (rate, duration) != {1:(5,20),4:(15,10),16:(12,6),17:(15,11)}[action]:
+    if (rate, duration) != {1:(5,20),3:(15,38),4:(15,10),7:(15,2),8:(15,5),10:(15,5),11:(15,2),12:(15,6),13:(15,9),16:(12,6),17:(15,11)}[action]:
         raise ValueError("Unexpected source timing")
     result = bytearray(b"OJACT001")+struct.pack("<3I2f", nb+1,len(tracks),nv,rate,float(duration))
     for parent,(matrix,_,_) in zip(skeleton.parents,skeleton.nodes):
@@ -67,7 +77,7 @@ def export(actor, output, sources, action=16):
             result += struct.pack("<5f",key["tick"],*value)
     result += data[at:]
     output.write_bytes(result)
-    return dict(action=action, descriptor=f"{descriptor_key:08X}", clip=f"{clip_key:08X}",rate=rate,duration=duration,
+    return dict(action=action, channel=channel, descriptor=f"{descriptor_key:08X}", clip=f"{clip_key:08X}",rate=rate,duration=duration,
                 opaque_instruction_track_hex=opaque.hex(),
                 source_sha256=hashlib.sha256(clip).hexdigest(),
                 sha256=hashlib.sha256(result).hexdigest(),
@@ -77,5 +87,5 @@ if __name__ == "__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("actor",type=Path);p.add_argument("output",type=Path)
     p.add_argument("--sources",nargs="+",type=Path,required=True)
-    p.add_argument("--action",type=int,choices=(1,4,16,17),default=16)
+    p.add_argument("--action",type=int,choices=(1,3,4,7,8,10,11,12,13,16,17),default=16)
     a=p.parse_args();print(json.dumps(export(a.actor,a.output,a.sources,a.action),indent=2))

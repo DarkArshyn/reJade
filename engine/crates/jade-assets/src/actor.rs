@@ -427,6 +427,11 @@ impl Actor {
                 }
             }
         }
+        if let Some(step) = &self.step {
+            if step.words.is_some() {
+                *step.seed.borrow_mut() = Some(world.clone());
+            }
+        }
         world
     }
     #[cfg(test)]
