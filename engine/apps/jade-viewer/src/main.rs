@@ -447,8 +447,10 @@ impl ApplicationHandler for App {
                 }
                 p.prince_step(
                     if self.smoke && (60..65).contains(&self.frames) {
-                        if self.frames == 61 || self.frames == 64 {
-                            [0., 0.]
+                        // Run, reverse, then invert again during the continuation bridge.
+                        // New turn14 bundles exercise the rapid branch without an input pause.
+                        if self.frames == 62 {
+                            [-1., -1.]
                         } else {
                             [1., 1.]
                         }
@@ -458,9 +460,10 @@ impl ApplicationHandler for App {
                     step_enabled,
                     if self.smoke {
                         match self.frames {
-                            60 => 0.08,
-                            61 => 0.016,
-                            62 => 0.1,
+                            60 | 61 => 1.,
+                            62 => 0.216,
+                            63 => 0.008,
+                            64 => 0.4,
                             _ => 0.5,
                         }
                     } else {

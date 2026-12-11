@@ -17,9 +17,11 @@ pub(super) struct Step {
     pub turns: Option<[Box<Actor>; 3]>,
     turn_mode: Cell<usize>,
     turn_speed: Cell<f32>,
+    run_rate: Cell<f32>,
+    transition_word: Cell<u32>,
     turn_clock: Cell<f64>,
     last_moving_turn: Cell<Option<f64>>,
-    unsupported_turn: Cell<bool>,
+    pub rapid_turn: Option<Box<Actor>>,
     pub moving_turns: Option<[Box<Actor>; 3]>,
     control: Cell<ReleaseControl>,
     blend: RefCell<Option<Blend>>,
@@ -53,9 +55,11 @@ impl Actor {
             turns: None,
             turn_mode: Cell::new(0),
             turn_speed: Cell::new(0.),
+            run_rate: Cell::new(12.),
+            transition_word: Cell::new(0),
             turn_clock: Cell::new(0.),
             last_moving_turn: Cell::new(None),
-            unsupported_turn: Cell::new(false),
+            rapid_turn: None,
             moving_turns: None,
             control: Cell::new(ReleaseControl::default()),
             blend: RefCell::new(None),
@@ -190,6 +194,27 @@ impl Actor {
         step.moving_turns = Some(clips.try_into().ok().unwrap());
         Ok(())
     }
+    pub fn load_rapid_turn(&mut self, data: &[u8]) -> io::Result<()> {
+        let step = self
+            .step
+            .as_mut()
+            .ok_or_else(|| invalid("Rapid turn requires movement"))?;
+        let clip = Actor::decode(data, self.vertices.len())?;
+        if step.moving_turns.is_none()
+            || clip.rate != 15.
+            || clip.duration != 3.
+            || clip.bones.len() != 63
+            || clip
+                .bones
+                .iter()
+                .zip(&step.clip.bones)
+                .any(|(a, b)| a.parent != b.parent || a.local != b.local)
+        {
+            return Err(invalid("Incompatible rapid turn clip"));
+        }
+        step.rapid_turn = Some(Box::new(clip));
+        Ok(())
+    }
     pub fn has_step(&self) -> bool {
         self.step.is_some()
     }
@@ -205,9 +230,11 @@ impl Actor {
             step.control.set(ReleaseControl::default());
             step.turn_mode.set(0);
             step.turn_speed.set(0.);
+            step.run_rate.set(12.);
+            step.transition_word.set(0);
             step.turn_clock.set(0.);
             step.last_moving_turn.set(None);
-            step.unsupported_turn.set(false);
+
             step.phase.set(0);
             step.yaw.set(0.);
             step.offset.set([0.; 3]);
@@ -251,7 +278,9 @@ impl Actor {
 }
 impl Step {
     fn active_clip(&self) -> &Actor {
-        if self.phase.get() >= 9 {
+        if self.phase.get() == 12 {
+            self.rapid_turn.as_ref().unwrap()
+        } else if self.phase.get() >= 9 {
             &self.moving_turns.as_ref().unwrap()[self.phase.get() - 9]
         } else if self.phase.get() >= 5 {
             &self.turns.as_ref().unwrap()[match self.phase.get() {

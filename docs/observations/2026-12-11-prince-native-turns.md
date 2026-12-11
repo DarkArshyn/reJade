@@ -37,7 +37,9 @@ The runtime retains accumulated translation across transitions, evaluates the au
 
 Reproduce the targeted tests with `OPENJADE_TURN_CAPTURE=reports/prince-turn-select-20261210`, `OPENJADE_MOVING_TURN_CAPTURE=reports/prince-turn-moving-20261211`, and `OPENJADE_TURN_SCENE=reports/menu-prince-turn-20261211/menu.ojscene` (use absolute paths when running from `engine/`), then `cargo test -p jade-assets actor::step::turn -- --include-ignored --nocapture`.
 
-## Remaining limits and next investigation
+## Remaining limits at this capture stage
+
+**Follow-up:** [action 14 is now integrated](2026-12-11-prince-rapid-turn.md). The suspension described below records the earlier implementation and has been removed.
 
 Action 14 is a separate rapid-reversal branch in the native controller, involving the previous turn and a 0.7-second predicate. It was not selected in these captures and is not implemented. The diagnostic explicitly pauses movement when its rapid-reversal guard is reached, emits a console message and requires key release; this is a tool limitation, not claimed game behavior. It must not be interpreted as a native delay or a substitute action 11.
 

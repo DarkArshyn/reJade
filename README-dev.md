@@ -439,7 +439,7 @@ Research lineage and reproducible fixture requirements:
 A separate prepared package now combines original start, walking, stop and rest clips. After Start New Game and Camera02, hold **Up/Down/Left/Right**, combine arrows for diagonals, release to pass through action 3, the stop clip and return to rest, or press **Escape** to return/reset. Opposite keys cancel; diagonals do not increase speed. Walking accumulates root displacement across clip loops instead of freezing after the start clip.
 
 ```powershell
-cargo run -p jade-viewer -- --scene ../reports/menu-prince-turn-20261211/menu.ojscene --menu ../reports/menu-fixtures-20261110/ui/menu.ojui --color-pipeline legacy-unorm --validation
+cargo run -p jade-viewer -- --scene ../reports/menu-prince-rapid-20261211/menu.ojscene --menu ../reports/menu-fixtures-20261110/ui/menu.ojui --color-pipeline legacy-unorm --validation
 ```
 
 This requires the local prepared package. `src/export_prince_step.py <scene.actor> <output> --sources <decoded bundles> --action <id>` exports the original transform tracks: action 16 to `.step`, 4 to `.walk`, 17 to `.stop`, and 1 to `.rest`. The walk/stop/rest set is loaded together. Packages containing only `.step` retain the finite diagnostic; packages without it retain the earlier idle-only behavior.
@@ -451,7 +451,9 @@ The prepared blend package uses the original transition-map words rather than a 
 
 The [new GOG input/image capture](docs/observations/2026-12-05-prince-capture-release.md) confirms ZQSD and arrow input and an intermediate action 3 before stop action 17. The [action-3 integration](docs/observations/2026-12-10-prince-action3-release.md) now reproduces 47 measured cadences and six exit frames, using its second source clip. Full native movement fidelity and aligned GOG/Vulkan pose comparison remain unverified.
 
-The [turn integration and evidence](docs/observations/2026-12-11-prince-native-turns.md) adds original stationary turn 7 and moving turn 11, with continuation clips. Export actions 7/8/10 as `.turn7`/`.turn8`/`.turn10` and 11/12/13 as `.turn11`/`.turn12`/`.turn13`. The latest prepared package includes both groups. Rapid reversal 14 remains unsupported: the diagnostic pauses movement and reports this until the keys are released. Source-map stop bridge 12 is present but its native completion/interruption behavior is not validated. Cached speed currently comes from animated displacement, without collision correction.
+The [turn integration and evidence](docs/observations/2026-12-11-prince-native-turns.md) adds original stationary turn 7 and moving turn 11, with continuation clips. Export actions 7/8/10 as `.turn7`/`.turn8`/`.turn10` and 11/12/13 as `.turn11`/`.turn12`/`.turn13`. The latest prepared package includes both groups. The optional `.turn14` sidecar adds [rapid reversal 14 and its source transitions](docs/observations/2026-12-11-prince-rapid-turn.md), removing the diagnostic suspension. Export action 14 as `.turn14`; the latest package includes it. Source-map stop bridge 12 is present but its native completion/interruption behavior is not validated. Cached speed currently comes from animated displacement, without collision correction.
+
+The [rendered-motion corrections](docs/observations/2026-12-11-prince-motion-fidelity.md) remove the authored root trajectory from the body before applying actor motion, fix release during continuation clips, and add the measured flat-ground action-4 cadence (12..16). Native GPU pelvis samples and running-loop tests cover these corrections. The existing rapid package can be reused; no resource re-export is needed. Complete body blending, Shift walking and collision parity remain unverified.
 
 ## Research tool setup
 

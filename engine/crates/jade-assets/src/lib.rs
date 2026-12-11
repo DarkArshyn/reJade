@@ -178,7 +178,13 @@ impl Scene {
                         clips.push(data);
                     }
                     actor.load_moving_turns([&clips[0], &clips[1], &clips[2]])?;
-                    eprintln!("Source moving turn 11 and bridges 12/13 enabled; rapid reversal 14 remains unsupported.");
+                    eprintln!("Source moving turn 11 and bridges 12/13 enabled; rapid reversal requires the optional turn14 sidecar.");
+                }
+                if path.with_extension("turn14").exists() {
+                    let mut data = Vec::new();
+                    std::fs::File::open(path.with_extension("turn14"))?.take(32*1024*1024+1).read_to_end(&mut data)?;
+                    actor.load_rapid_turn(&data)?;
+                    eprintln!("Source rapid reversal 14 enabled, with original transition map and continuation clips.");
                 }
                 match std::fs::File::open(path.with_extension("idle")) {
                     Ok(file) => {

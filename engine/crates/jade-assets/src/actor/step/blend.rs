@@ -33,7 +33,9 @@ fn weight(word: u32, ticks: u16, dt: f64) -> f32 {
 }
 impl Step {
     fn clip_at(&self, phase: usize) -> &Actor {
-        if phase >= 9 {
+        if phase == 12 {
+            self.rapid_turn.as_ref().unwrap()
+        } else if phase >= 9 {
             &self.moving_turns.as_ref().unwrap()[phase - 9]
         } else if phase >= 5 {
             &self.turns.as_ref().unwrap()[match phase {
@@ -53,6 +55,14 @@ impl Step {
         let clip = self.clip_at(phase);
         let world = clip.base_world_inner(seconds, true);
         let mut local = to_local(&world, clip);
+        // Body tracks include the authored actor trajectory. Native palettes remove it
+        // before the actor transform is applied; otherwise translation/rotation is doubled.
+        let motion_inverse = inverse(local[62]);
+        for (i, bone) in clip.bones.iter().enumerate() {
+            if bone.parent == 62 {
+                local[i] = multiply(local[i], motion_inverse);
+            }
+        }
         local[62][3] = [0., 0., 0., 1.];
         let (s, c) = yaw.sin_cos();
         local[62] = multiply(
@@ -74,13 +84,20 @@ impl Step {
             }
         }
         // The turning root rotates the object independently of the body-pose blend.
-        if matches!(self.phase.get(), 5 | 9) {
+        if matches!(self.phase.get(), 5 | 9 | 12) {
             local[62] = self.locals(self.phase.get(), seconds, self.yaw.get())[62];
         }
         local
     }
     fn change(&self, phase: usize, word: u32, initial: bool) {
         let old_phase = self.phase.get();
+        if cfg!(debug_assertions) && std::env::var_os("OPENJADE_TRACE_TURNS").is_some() {
+            let actions = [16, 4, 17, 1, 3, 7, 8, 10, 9, 11, 12, 13, 14];
+            eprintln!(
+                "Prince transition: {} -> {}; word={word:08x}",
+                actions[old_phase], actions[phase]
+            );
+        }
         let old_time = self.seconds.get().unwrap_or(0.);
         let nested = self.blend.borrow().is_some();
         let pose = if initial {
@@ -114,6 +131,10 @@ impl Step {
             0.
         };
         self.phase.set(phase);
+        self.transition_word.set(word);
+        if phase == 1 && old_phase != 1 {
+            self.run_rate.set(12.);
+        }
         self.seconds.set(Some(aligned));
         // The native cached-pose path applies when an active blend is interrupted.
         // Bit 8 suppresses outgoing evaluation; a completed clip retains its end pose.
@@ -189,6 +210,19 @@ impl Step {
         }
         self.accumulator.set(pending.max(0.));
     }
+    fn update_control(&self, held: bool, dt: f64) -> usize {
+        let mut control = self.control.get();
+        let mode = control.update(held, dt);
+        self.control.set(control);
+        self.turn_mode.set(mode);
+        if self.phase.get() == 1 && mode == 2 {
+            self.run_rate.set(super::turn::advance_run_rate(
+                self.run_rate.get(),
+                dt as f32,
+            ));
+        }
+        mode
+    }
     fn release_tick(&self, direction: Option<[f32; 2]>, dt: f64) {
         if self.seconds.get().is_none() {
             if direction.is_none() {
@@ -203,13 +237,16 @@ impl Step {
         }
         // Captures update the current animation before the input/controller decision.
         self.update_blended(dt);
-        let mut control = self.control.get();
-        let mode = control.update(direction.is_some(), dt);
-        self.control.set(control);
+        let mode = self.update_control(direction.is_some(), dt);
+        self.select_movement(mode);
+    }
+    fn select_movement(&self, mode: usize) {
         let phase = self.phase.get();
         match (mode, phase) {
             (1, 0 | 1) => self.change(4, if phase == 1 { 0x0a010003 } else { 0x0a100003 }, false),
-            (0, 4) => self.change(2, 0x0a080011, false),
+            (1, 7 | 11) => self.change(4, 0x0a100003, false),
+            (0, 1 | 4 | 7 | 11) => self.change(2, 0x0a080011, false),
+            (0, 0) => self.change(2, self.words.unwrap()[1], false),
             (2, 4) => self.change(1, 0x0a010004, false),
             (2, 2 | 3) => self.change(
                 0,
@@ -220,50 +257,67 @@ impl Step {
         }
     }
     fn turn_tick(&self, direction: Option<[f32; 2]>, dt: f64) {
-        // Unsupported branch is an explicit diagnostic stop, not a delayed substitute turn.
-        // Releasing the controls clears it. No animation clock or synthetic fade is advanced.
-        if self.unsupported_turn.get() {
-            if direction.is_some() {
-                return;
-            }
-            self.unsupported_turn.set(false);
-        }
         let phase = self.phase.get();
-        let stationary = self.seconds.get().is_none() || phase == 3;
-        if (stationary || phase < 5)
+        let initial = self.seconds.get().is_none();
+        // Flags on 7/11/14 lock their authored root animation until completion.
+        // Continuation 13 is interruptible; native rapid turns were captured there.
+        if !matches!(phase, 5 | 9 | 12)
             && direction.is_some_and(|d| super::turn::stationary_turn(self.yaw.get(), d))
         {
-            if self.moving_turns.is_some() && self.turn_speed.get() > 3.299999952316284_f32 {
-                // Do not substitute turn 11 for the unvalidated rapid-reversal branch 14.
-                if self
-                    .last_moving_turn
-                    .get()
-                    .is_some_and(|last| self.turn_clock.get() - last < 0.7)
-                {
-                    self.unsupported_turn.set(true);
-                    eprintln!("Rapid reversal requires unvalidated action 14; diagnostic movement paused until key release.");
-                    return;
-                }
-                self.last_moving_turn.set(Some(self.turn_clock.get()));
-                self.change(9, 0x0358000b, false);
+            let category = if initial || phase == 3 {
+                0
             } else {
-                self.change(5, 0x06500007, self.seconds.get().is_none());
+                self.turn_mode.get() as i32
+            };
+            let action = super::turn::select(
+                category,
+                self.turn_speed.get(),
+                0,
+                self.last_moving_turn
+                    .get()
+                    .map_or(f64::INFINITY, |t| self.turn_clock.get() - t),
+            );
+            match action {
+                14 if self.rapid_turn.is_some() => {
+                    self.last_moving_turn.set(Some(self.turn_clock.get()));
+                    self.change(12, 0x0410000e, initial);
+                }
+                11 if self.moving_turns.is_some() => {
+                    self.last_moving_turn.set(Some(self.turn_clock.get()));
+                    self.change(9, 0x0358000b, initial);
+                }
+                7 => self.change(5, 0x06500007, initial),
+                _ => {} // Older optional packages cannot evaluate absent clips.
             }
         }
         let phase = self.phase.get();
         if phase >= 5 {
             self.update_blended(dt);
-            let mut control = self.control.get();
-            let mode = control.update(direction.is_some(), dt);
-            self.control.set(control);
-            self.turn_mode.set(mode);
-            if matches!(self.phase.get(), 5 | 9) && self.seconds.get().unwrap() >= 2. / 15. - 1e-10
+            let mode = self.update_control(direction.is_some(), dt);
+            let turn_end = if self.phase.get() == 12 {
+                3. / 15.
+            } else {
+                2. / 15.
+            };
+            if matches!(self.phase.get(), 5 | 9 | 12)
+                && self.seconds.get().unwrap() >= turn_end - 1e-10
             {
                 let moving = self.phase.get() == 9;
+                let rapid = self.phase.get() == 12;
                 let m = self
                     .clip_at(self.phase.get())
-                    .base_world_inner(2. / 15., true)[62];
+                    .base_world_inner(turn_end, true)[62];
                 let heading = self.yaw.get() + m[0][1].atan2(m[0][0]);
+                if moving
+                    && self.rapid_turn.is_some()
+                    && mode == 2
+                    && direction.is_some_and(|d| super::turn::stationary_turn(heading, d))
+                {
+                    self.last_moving_turn.set(Some(self.turn_clock.get()));
+                    self.change(12, 0x0410000e, false);
+                    self.yaw.set(heading);
+                    return;
+                }
                 self.change(
                     match mode {
                         0 | 1 if moving => 10,
@@ -276,6 +330,7 @@ impl Step {
                         0 if moving => 12,
                         1 if moving => 0x0040000c,
                         _ if moving => 13,
+                        0 if rapid => 8,
                         0 => 0x00400008,
                         1 => 9,
                         _ => 10,
@@ -287,6 +342,8 @@ impl Step {
                 self.change(6, 0x00510008, false);
             } else if self.phase.get() == 8 && mode == 2 {
                 self.change(1, 0x0a010004, false);
+            } else {
+                self.select_movement(mode);
             }
             return;
         }
@@ -294,7 +351,7 @@ impl Step {
             // Native vector interpolation (5*dt), not an invented yaw fade.
             let a = self.yaw.get();
             if super::turn::stationary_turn(a, d) {
-                // Moving turns 11/14 are not enabled: retain the previous diagnostic steering.
+                // Compatibility steering for older bundles without the selected source clip.
                 self.yaw.set(d[0].atan2(-d[1]));
                 self.release_tick(direction, dt);
                 return;
@@ -311,7 +368,9 @@ impl Step {
         self.release_tick(direction, dt);
     }
     fn speed(&self, phase: usize) -> f64 {
-        if phase == 4 {
+        if phase == 1 && self.turns.is_some() {
+            f64::from(self.run_rate.get()) / f64::from(self.clip_at(phase).rate)
+        } else if phase == 4 {
             self.control.get().rate() / f64::from(self.clip_at(phase).rate)
         } else {
             1.
@@ -368,10 +427,17 @@ impl Step {
             match self.phase.get() {
                 0 => self.change(1, self.words.unwrap()[5], false),
                 2 => self.change(3, self.words.unwrap()[4], false),
-                5 | 9 => return, // controller decision after the authored turn completes
-                6 => self.change(3, 0x0a180001, false),
+                5 | 9 | 12 => return, // controller decision after the authored turn completes
+                6 | 10 => self.change(
+                    3,
+                    if self.transition_word.get() & 0x00400000 != 0 {
+                        0x0a180001
+                    } else {
+                        1
+                    },
+                    false,
+                ),
                 7 | 11 => self.change(1, 0x00000004, false),
-                10 => self.change(3, 0x00000001, false),
                 _ => self.seconds.set(Some(0.)),
             }
             if dt - used > 1e-12 {
@@ -613,5 +679,124 @@ mod tests {
         assert_eq!(count, 136);
         assert!(max_error < 0.000006, "{max_error}");
         eprintln!("Native action16: {count} updates, maximum displacement residual {max_error}");
+    }
+    #[test]
+    #[ignore = "Requires OPENJADE_TURN_SCENE with turn14"]
+    fn rapid_transition_retains_pose_and_accumulated_position() {
+        let scene = crate::Scene::load(std::path::Path::new(
+            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+        ))
+        .unwrap();
+        let actor = scene.actor.unwrap();
+        let step = actor.step.as_ref().unwrap();
+        actor.evaluated_world(15.);
+        actor.advance_step([0., -1.], true, 1.);
+        actor.advance_step([0., -1.], true, 1.);
+        actor.advance_step([0., 1.], true, 0.216);
+        assert_eq!(step.phase.get(), 11);
+        let before = step.blended_world(step.seconds.get().unwrap());
+        let position = step.offset.get();
+        step.change(12, 0x0410000e, false);
+        let after = step.blended_world(0.);
+        assert_eq!(position, step.offset.get());
+        for (a, b) in before.iter().zip(after.iter()) {
+            for i in 0..4 {
+                for j in 0..4 {
+                    assert!((a[i][j] - b[i][j]).abs() < 0.00001);
+                }
+            }
+        }
+        assert!((duration(0x0410000e) - 5. / 60.).abs() < 1e-12);
+    }
+    #[test]
+    #[ignore = "Requires OPENJADE_TURN_SCENE and OPENJADE_BODY_REFERENCE"]
+    fn original_gpu_pelvis_removes_actor_trajectory() {
+        let scene = crate::Scene::load(std::path::Path::new(
+            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+        ))
+        .unwrap();
+        let actor = scene.actor.unwrap();
+        let step = actor.step.as_ref().unwrap();
+        let bytes = std::fs::read(std::env::var("OPENJADE_BODY_REFERENCE").unwrap()).unwrap();
+        assert_eq!(bytes.len() % 72, 0);
+        let mut error = 0f32;
+        for row in bytes.chunks_exact(72) {
+            let action = u32::from_le_bytes(row[0..4].try_into().unwrap());
+            let t = f32::from_le_bytes(row[4..8].try_into().unwrap());
+            let phase = match action {
+                7 => 5,
+                10 => 7,
+                11 => 9,
+                13 => 11,
+                14 => 12,
+                _ => panic!("Unexpected reference action"),
+            };
+            let root = step.locals(phase, f64::from(t) / 15., 0.)[0];
+            for i in 0..4 {
+                for j in 0..4 {
+                    let offset = 8 + (i * 4 + j) * 4;
+                    let expected = f32::from_le_bytes(row[offset..offset + 4].try_into().unwrap());
+                    error = error.max((root[i][j] - expected).abs());
+                }
+            }
+        }
+        eprintln!(
+            "{} GPU pelvis samples; maximum matrix residual {error}",
+            bytes.len() / 72
+        );
+        assert_eq!(bytes.len() / 72, 237);
+        assert!(error < 0.0002);
+    }
+    #[test]
+    #[ignore = "Requires OPENJADE_TURN_SCENE"]
+    fn running_loop_has_no_body_reset_or_double_translation() {
+        let scene = crate::Scene::load(std::path::Path::new(
+            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+        ))
+        .unwrap();
+        let actor = scene.actor.unwrap();
+        let step = actor.step.as_ref().unwrap();
+        step.change(1, 4, false);
+        let root_start = step.blended_world(0.)[0][3];
+        let end = 10. / 12.;
+        step.update_blended(end - 0.000001);
+        let before = step.blended_world(step.seconds.get().unwrap())[0][3];
+        step.update_blended(0.000002);
+        let after = step.blended_world(step.seconds.get().unwrap())[0][3];
+        for i in 0..3 {
+            assert!((before[i] - after[i]).abs() < 0.0001);
+        }
+        assert!((after[1] - root_start[1] - step.offset.get()[1]).abs() < 0.0001);
+    }
+    #[test]
+    #[ignore = "Requires OPENJADE_TURN_SCENE"]
+    fn release_inside_continuation_does_not_restart_running() {
+        let scene = crate::Scene::load(std::path::Path::new(
+            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+        ))
+        .unwrap();
+        let actor = scene.actor.unwrap();
+        let step = actor.step.as_ref().unwrap();
+        for hz in [30, 60, 144, 240] {
+            actor.advance_step([0.; 2], false, 0.);
+            actor.evaluated_world(15.);
+            for _ in 0..hz * 2 {
+                actor.advance_step([0., -1.], true, 1. / hz as f64);
+            }
+            actor.advance_step([0., 1.], true, 0.216);
+            assert_eq!(step.phase.get(), 11);
+            actor.advance_step([0.; 2], true, 0.008);
+            assert_eq!(step.phase.get(), 4);
+            assert_eq!(step.transition_word.get(), 0x0a100003);
+            for _ in 0..hz * 2 {
+                actor.advance_step([0.; 2], true, 1. / hz as f64);
+            }
+            assert_eq!(step.phase.get(), 3);
+            let stopped = step.offset.get();
+            for _ in 0..hz {
+                actor.advance_step([0.; 2], true, 1. / hz as f64);
+            }
+            assert_eq!(step.offset.get(), stopped);
+        }
     }
 }

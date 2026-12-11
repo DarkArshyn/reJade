@@ -31,7 +31,7 @@ def export(actor, output, sources, action=16):
         at += 12+20*count
         if at > len(data):
             raise ValueError("Truncated actor")
-    if action not in (1, 3, 4, 7, 8, 10, 11, 12, 13, 16, 17):
+    if action not in (1, 3, 4, 7, 8, 10, 11, 12, 13, 14, 16, 17):
         raise ValueError("Unsupported action")
     descriptor_key = struct.unpack_from("<I", resources.get(0x2D000ACC), action*4)[0]
     descriptor = resources.get(descriptor_key)
@@ -41,7 +41,7 @@ def export(actor, output, sources, action=16):
     rate = struct.unpack_from("<f", descriptor, 34)[0]
     clip = resources.get(clip_key)
     opaque = b""
-    if action in (3, 4, 8, 11, 12, 13):
+    if action in (3, 4, 8, 11, 12, 13, 14):
         # Bounded observed transform prefix; instruction tracks remain opaque.
         key, size, end, count, tail = {
             3:(0x057CC975,7033,0x1acd,39,(0x4013,65535,136,0)),
@@ -50,6 +50,7 @@ def export(actor, output, sources, action=16):
             11:(0x2D000AD9,1725,0x661,39,(0x4013,65535,68,0)),
             12:(0x057CC8AC,3062,0xb9a,40,(0x4017,65535,68,0)),
             13:(0x057CC8AB,3334,0xc5a,39,(0x4017,65535,136,0)),
+            14:(0x33000ADB,1912,0x6e4,39,(0x4017,65535,120,0)),
         }[action]
         if clip_key != key or len(clip) != size or struct.unpack_from("<HHII", clip, end) != tail:
             raise ValueError("Unrecognized locomotion instruction track")
@@ -60,7 +61,7 @@ def export(actor, output, sources, action=16):
     else:
         tracks = decode_tracks(clip)
     duration = max(t["duration_ticks"] for t in tracks)
-    if (rate, duration) != {1:(5,20),3:(15,38),4:(15,10),7:(15,2),8:(15,5),10:(15,5),11:(15,2),12:(15,6),13:(15,9),16:(12,6),17:(15,11)}[action]:
+    if (rate, duration) != {1:(5,20),3:(15,38),4:(15,10),7:(15,2),8:(15,5),10:(15,5),11:(15,2),12:(15,6),13:(15,9),14:(15,3),16:(12,6),17:(15,11)}[action]:
         raise ValueError("Unexpected source timing")
     result = bytearray(b"OJACT001")+struct.pack("<3I2f", nb+1,len(tracks),nv,rate,float(duration))
     for parent,(matrix,_,_) in zip(skeleton.parents,skeleton.nodes):
@@ -87,5 +88,5 @@ if __name__ == "__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("actor",type=Path);p.add_argument("output",type=Path)
     p.add_argument("--sources",nargs="+",type=Path,required=True)
-    p.add_argument("--action",type=int,choices=(1,3,4,7,8,10,11,12,13,16,17),default=16)
+    p.add_argument("--action",type=int,choices=(1,3,4,7,8,10,11,12,13,14,16,17),default=16)
     a=p.parse_args();print(json.dumps(export(a.actor,a.output,a.sources,a.action),indent=2))
