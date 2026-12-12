@@ -183,26 +183,28 @@ rows still depend on bounded evidence. No retirement proposed.
 
 Every row belongs to jade-assets. From engine/ set each listed variable
 to an absolute private path, then substitute the full first column in
-`cargo test -p jade-assets --lib MODULE::tests::NAME -- --ignored --exact`.
+`cargo test -p jade-assets --lib MODULE::tests::NAME --locked -- --ignored --exact`.
 Require one selected test. The names point to the source under
 `crates/jade-assets/src` (module segments become directories). Ignore
 reasons are missing private inputs, not GPU requirements. No live game
 or GPU is needed to compare archived bytes.
 
-* **Package** — Keep. Candidate for generated/tsot alone with the
-  indicated scene or actor. Grounding also uses a native Z constant
-  already in the test. Validate each before enabling.
+* **Package** — 14 private tests with no external comparison files.
+  [Profiles, results and exact replay commands](observations/2026-12-12-prepared-package-tests.md) cover all 14.
+  On Windows the complete RJ menu passed 11. The three “only” rows
+  require earlier motion profiles. All 14 passed with the listed inputs.
+  The native balcony height is embedded in the test.
 * **Mixed** — Parameterize. Use the generated scene or actor plus independent
   GOG evidence. **Native** — Research-only. Requires independent evidence
   alone. Neither class can regenerate the oracle from the viewer.
 * **Python** — Parameterize. Use a matching isolated export and its
   [Python comparison files](formats/actor-diagnostic-sidecars.md#comparison-files-outside-runtime).
   The merged lighting may differ. The final package alone is insufficient.
-* SCENE variables take menu.rjscene and its complete same-stem set
+* SCENE variables take menu.rjscene and its profile-specific siblings
   (placement, origins, effects and movement as relevant). ACTOR_FIXTURE
   takes menu.actor or isolated prince.actor. See the [preparation map](resource-preparation.md).
-  Package production still requires private inputs. These are static
-  suitability assessments. Missing or unmatched captures block replay.
+  Package production still requires private inputs. The other 20 rows were
+  audited statically in this campaign. Missing or unmatched captures block replay.
 * S = prince-compare-stages.bin (512-byte rows), D = turn-decisions.tsv,
   T = prince-compare-select.txt. V = directory of prefixed .vb files
   with .particles (48-byte rows) and .descriptor (0x164 bytes) siblings.
@@ -212,39 +214,39 @@ or GPU is needed to compare archived bytes.
 | Exact module and function | Environment | Additional files or format | Class |
 |---|---|---|---|
 | `actor::tests::source_idle_native_rotations_and_sheath` | `REJADE_ACTOR_FIXTURE` | idle + sheath + idleposes | Mixed |
-| `actor::tests::source_grounded_balcony_upload` | `REJADE_BALCONY_SCENE` | scene family | Package |
-| `actor::tests::source_cached_sheath_matches_replay` | `REJADE_ACTOR_FIXTURE` | sheath | Package |
+| `actor::tests::source_grounded_balcony_upload` | `REJADE_BALCONY_SCENE` | Base | Package |
+| `actor::tests::source_cached_sheath_matches_replay` | `REJADE_ACTOR_FIXTURE` | Actor + sheath | Package |
 | `actor::tests::source_lighting_parity` | `REJADE_ACTOR_FIXTURE` | sheath + actorlight + lightingposes | Python |
-| `actor::tests::source_receiver_origins_affect_only_mapped_colors` | `REJADE_ORIGIN_SCENE` | scene family | Package |
+| `actor::tests::source_receiver_origins_affect_only_mapped_colors` | `REJADE_ORIGIN_SCENE` | Base + actorlight + actororigins | Package |
 | `actor::tests::source_pose_parity` | `REJADE_ACTOR_FIXTURE` | poses + matching optional sheath | Python |
-| `actor::step::tests::original_continuous_walk_stop_restart_and_frame_rates` | `REJADE_WALK_SCENE` | scene family | Package |
-| `actor::step::tests::original_step_pause_terminal_and_reset` | `REJADE_STEP_SCENE` | scene family | Package |
-| `actor::step::tests::original_eight_directions_equal_distance_and_no_turn_jump` | `REJADE_STEP_SCENE` | scene family | Package |
-| `actor::step::blend::tests::original_pose_continuity_interruption_phase_and_timebase` | `REJADE_BLEND_SCENE` | scene family | Package |
+| `actor::step::tests::original_continuous_walk_stop_restart_and_frame_rates` | `REJADE_WALK_SCENE` | Walk only | Package |
+| `actor::step::tests::original_step_pause_terminal_and_reset` | `REJADE_STEP_SCENE` | Step only | Package |
+| `actor::step::tests::original_eight_directions_equal_distance_and_no_turn_jump` | `REJADE_STEP_SCENE` | Step only | Package |
+| `actor::step::blend::tests::original_pose_continuity_interruption_phase_and_timebase` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::step::blend::tests::native_action16_weight_and_displacement` | `REJADE_ROOT_CAPTURE` | stage file, 512 B | Native |
-| `actor::step::blend::tests::rapid_transition_retains_pose_and_accumulated_position` | `REJADE_TURN_SCENE` | scene family | Package |
-| `actor::step::blend::tests::original_gpu_pelvis_removes_actor_trajectory` | `REJADE_TURN_SCENE` `REJADE_BODY_REFERENCE` | GPU body file, 72 B rows | Mixed |
-| `actor::step::blend::tests::running_loop_has_no_body_reset_or_double_translation` | `REJADE_TURN_SCENE` | scene family | Package |
-| `actor::step::blend::tests::release_inside_continuation_does_not_restart_running` | `REJADE_TURN_SCENE` | scene family | Package |
+| `actor::step::blend::tests::rapid_transition_retains_pose_and_accumulated_position` | `REJADE_TURN_SCENE` | Rapid | Package |
+| `actor::step::blend::tests::original_gpu_pelvis_removes_actor_trajectory` | `REJADE_TURN_SCENE` `REJADE_BODY_REFERENCE` | Rapid + GPU body file, 72 B rows | Mixed |
+| `actor::step::blend::tests::running_loop_has_no_body_reset_or_double_translation` | `REJADE_TURN_SCENE` | Stationary | Package |
+| `actor::step::blend::tests::release_inside_continuation_does_not_restart_running` | `REJADE_TURN_SCENE` | Moving | Package |
 | `actor::step::release::tests::original_rates_and_exit_frames` | `REJADE_RELEASE_CAPTURE` | inputs.tsv, controller.bin (32 B), S | Native |
-| `actor::step::release::tests::original_release_pose_and_presentation_independence` | `REJADE_RELEASE_SCENE` | scene family | Package |
-| `actor::step::turn::tests::native_stationary_decisions_and_root_rotation` | `REJADE_TURN_CAPTURE` `REJADE_TURN_SCENE` | D + S | Mixed |
-| `actor::step::turn::tests::original_turn_stop_and_continue_without_position_reset` | `REJADE_TURN_SCENE` | scene family | Package |
-| `actor::step::turn::tests::original_moving_selection_and_root` | `REJADE_MOVING_TURN_CAPTURE` `REJADE_TURN_SCENE` | D + S + T | Mixed |
-| `actor::step::turn::tests::moving_turn_continuity_and_presentation_clock` | `REJADE_TURN_SCENE` | scene family | Package |
-| `actor::step::turn::tests::captured_rapid_selection_and_rotation` | `REJADE_RAPID_CAPTURE` `REJADE_TURN_SCENE` | D + S + T | Mixed |
-| `actor::step::turn::tests::rapid_interrupts_bridge_and_resumes_without_release` | `REJADE_TURN_SCENE` | scene family | Package |
+| `actor::step::release::tests::original_release_pose_and_presentation_independence` | `REJADE_RELEASE_SCENE` | Release | Package |
+| `actor::step::turn::tests::native_stationary_decisions_and_root_rotation` | `REJADE_TURN_CAPTURE` `REJADE_TURN_SCENE` | Stationary + D + S | Mixed |
+| `actor::step::turn::tests::original_turn_stop_and_continue_without_position_reset` | `REJADE_TURN_SCENE` | Stationary | Package |
+| `actor::step::turn::tests::original_moving_selection_and_root` | `REJADE_MOVING_TURN_CAPTURE` `REJADE_TURN_SCENE` | Moving + D + S + T | Mixed |
+| `actor::step::turn::tests::moving_turn_continuity_and_presentation_clock` | `REJADE_TURN_SCENE` | Moving | Package |
+| `actor::step::turn::tests::captured_rapid_selection_and_rotation` | `REJADE_RAPID_CAPTURE` `REJADE_TURN_SCENE` | Rapid + D + S + T | Mixed |
+| `actor::step::turn::tests::rapid_interrupts_bridge_and_resumes_without_release` | `REJADE_TURN_SCENE` | Rapid | Package |
 | `actor::step::turn::tests::original_flat_run_cadence` | `REJADE_RAPID_CAPTURE` | S | Native |
 | `fixtures::tests::native_fixture_chain` | `REJADE_FIXTURE_SCENE` `REJADE_FIXTURE_CAPTURE` | 800 B event pairs + fixture-native-mesh.bin beside scene | Mixed |
 | `fixtures::tests::native_fixture_clock` | `REJADE_FIXTURE_CLOCK` | 36 B event file | Native |
-| `flight::tests::gog_turns` | `REJADE_FLIGHT_SCENE` `REJADE_FLIGHT_CAPTURES` | flight-paths-all.bin (76 B rows) | Mixed |
-| `flight::tests::gog_wings` | `REJADE_FLIGHT_SCENE` `REJADE_FLIGHT_CAPTURES` | flight-study-all.bin (2452 B rows) | Mixed |
+| `flight::tests::gog_turns` | `REJADE_FLIGHT_SCENE` `REJADE_FLIGHT_CAPTURES` | flight + flight-paths-all.bin (76 B rows) | Mixed |
+| `flight::tests::gog_wings` | `REJADE_FLIGHT_SCENE` `REJADE_FLIGHT_CAPTURES` | flight + flight-study-all.bin (2452 B rows) | Mixed |
 | `rain::tests::native_captured_vertices` | `REJADE_RAIN_CAPTURES` | V rain-v- | Native |
-| `rain::tests::native_splash_corners` | `REJADE_SPLASH_CAPTURES` `REJADE_SPLASH_SCENE` | V splash-draw- | Mixed |
-| `rain::tests::native_bird_corners` | `REJADE_BIRD_SCENE` `REJADE_BIRD_CAPTURES` | V birds-track- | Mixed |
-| `rain::tests::native_pollen_draws` | `REJADE_POLLEN_SCENE` `REJADE_POLLEN_CAPTURES` | V pollen-native- | Mixed |
-| `rain::tests::native_pollen_birth_and_motion` | `REJADE_POLLEN_SCENE` `REJADE_POLLEN_CAPTURES` | pollen-native-rng.bin + pollen-native-states.bin | Mixed |
-| `rain::tests::native_fog_draws` | `REJADE_FOG_SCENE` `REJADE_FOG_CAPTURES` | V fog-life- | Mixed |
+| `rain::tests::native_splash_corners` | `REJADE_SPLASH_CAPTURES` `REJADE_SPLASH_SCENE` | splash + V splash-draw- | Mixed |
+| `rain::tests::native_bird_corners` | `REJADE_BIRD_SCENE` `REJADE_BIRD_CAPTURES` | birds + V birds-track- | Mixed |
+| `rain::tests::native_pollen_draws` | `REJADE_POLLEN_SCENE` `REJADE_POLLEN_CAPTURES` | pollen + V pollen-native- | Mixed |
+| `rain::tests::native_pollen_birth_and_motion` | `REJADE_POLLEN_SCENE` `REJADE_POLLEN_CAPTURES` | pollen + pollen-native-rng.bin + pollen-native-states.bin | Mixed |
+| `rain::tests::native_fog_draws` | `REJADE_FOG_SCENE` `REJADE_FOG_CAPTURES` | fog + V fog-life- | Mixed |
 
 ## Other evidence
 

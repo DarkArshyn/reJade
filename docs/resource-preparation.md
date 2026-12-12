@@ -33,6 +33,11 @@ The following edges describe existing producers, not a single runnable job.
 | Motion | export_prince_idle.py and export_prince_step.py actor output --sources decoded-files, step also takes --action ID. export_prince_movement_blend.py output --sources decoded-files | Write siblings by [action and extension](formats/actor-diagnostic-sidecars.md). Check timing, groups, skeleton and transition words |
 | Runtime | jade-assets Scene::load, NativeMenu::load and jade-viewer | Read scene family and UI. No research reports, original executable, captured palettes or Python needed for playback. Isolate writable profiles |
 
+For optional Rust tests, preserve the [motion profiles](observations/2026-12-12-prepared-package-tests.md).
+A complete menu changes the finite-step and unblended walk experiments.
+Copy only the listed files into fresh directories for those comparisons.
+Keep the merged scene's leaf and placement even in a CPU-only replay.
+
 Decoded data can be checked against [menu records](observations/2026-10-16-menu3d-records.md)
 and [actor bundle hashes](observations/2026-11-13-prince-resource-preview.md).
 The three recovered decoded.bin files under reports/prince-source-inputs/bundles
