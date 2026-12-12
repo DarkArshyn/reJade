@@ -16,10 +16,10 @@
 param([Parameter(Mandatory)][string]$Path,[Parameter(Mandatory)][string]$AssetRoot,[string]$OutputDirectory)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.MGMLinks.psm1')
-$analysis=Get-OpenJadeMGMLinks -Path $Path -AssetRoot $AssetRoot
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.MGMLinks.psm1')
+$analysis=Get-ReJadeMGMLinks -Path $Path -AssetRoot $AssetRoot
 if ($OutputDirectory) {
-    $report=Export-OpenJadeMGMLinks -Analysis $analysis -OutputDirectory $OutputDirectory
+    $report=Export-ReJadeMGMLinks -Analysis $analysis -OutputDirectory $OutputDirectory
     Write-Host "Report: $($report.ReportPath)"
 }
 $analysis

@@ -2,10 +2,18 @@ from pathlib import Path
 import struct,json,hashlib
 from PIL import Image
 import argparse
-p=argparse.ArgumentParser(description='Check original logo/cursor pixels in a local OJUI0003 bundle')
+p=argparse.ArgumentParser(description='Check original logo/cursor pixels in a local revision-3 UI bundle')
 p.add_argument('report',type=Path);p.add_argument('textures',type=Path)
 a=p.parse_args();report=a.report
-b=(report/'menu.ojui').read_bytes();assert b[:8]==b'OJUI0003'
+candidates=[
+    report/name
+    for name in ('menu.rjui','menu.ojui')
+    if (report/name).is_file()
+]
+if len(candidates)!=1:
+    raise ValueError('Expected exactly one UI bundle')
+b=candidates[0].read_bytes()
+assert b[:8] in (b'OJUI0003',b'RJUI0003')
 layers,size,count=struct.unpack_from('<IfI',b,8);offset=20
 dims=[]
 for _ in range(layers):dims.append(struct.unpack_from('<2I',b,offset));offset+=8

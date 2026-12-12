@@ -23,7 +23,7 @@ def configuration(resources):
 
 def encode(config,bone):
     values=[config['length'],config['inertia'],config['response'],*config['gravity'],*config['initial'],*config['planes'].ravel()]
-    return b'OJSHT001'+struct.pack('<I33f',bone,*values)
+    return b'RJSHT001'+struct.pack('<I33f',bone,*values)
 
 
 def advance(config,point,velocity,previous,parent,dt):

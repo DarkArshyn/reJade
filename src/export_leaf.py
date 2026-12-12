@@ -30,7 +30,7 @@ def export_leaf(source, expanded, draw):
         end = pos + w*h
         levels.extend(Image.frombytes("RGBA", (w,h), data[pos:end], "bcn", (3,"DXT5")).tobytes())
         pos = end
-    return b"OJLEAF01" + struct.pack("<II", first, int(vertices[0,8])) + colors[:,3].tobytes() + levels
+    return b"RJLEAF01" + struct.pack("<II", first, int(vertices[0,8])) + colors[:,3].tobytes() + levels
 
 
 def export_trunk(source, layer, base_rgba):
@@ -48,4 +48,4 @@ def export_trunk(source, layer, base_rgba):
         pos = end
     if levels[:256*256*4] != base_rgba:
         raise ValueError("Native trunk base does not match the exported texture")
-    return b"OJTRNK01" + struct.pack("<II", layer, 6) + levels
+    return b"RJTRNK01" + struct.pack("<II", layer, 6) + levels

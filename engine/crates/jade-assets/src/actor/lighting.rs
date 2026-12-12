@@ -41,7 +41,9 @@ fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
 }
 impl Lighting {
     pub fn decode(data: &[u8], actor: &Actor) -> io::Result<Self> {
-        if data.get(..8) != Some(b"OJALIT01") || data.len() > 8 * 1024 * 1024 {
+        if !matches!(data.get(..8), Some(b"OJALIT01") | Some(b"RJALIT01"))
+            || data.len() > 8 * 1024 * 1024
+        {
             return Err(invalid("Invalid actor lighting"));
         }
         let mut r = Reader { data, at: 8 };

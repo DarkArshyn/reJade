@@ -13,7 +13,7 @@ def export(actor, output, sources):
     if output.exists():
         raise ValueError("Output already exists")
     data = actor.read_bytes()
-    if data[:8] != b"OJACT001":
+    if data[:8] not in (b"OJACT001", b"RJACT001"):
         raise ValueError("Unsupported actor")
     nb, nt, nv, rate, duration = struct.unpack_from("<3I2f", data, 8)
     resources = Resources(sources)
@@ -34,7 +34,7 @@ def export(actor, output, sources):
     tracks = [t for t in decode_tracks(clip) if t["target"] != 65535]
     if max(t["duration_ticks"] for t in tracks) != 73:
         raise ValueError("Unexpected source clip duration")
-    result = bytearray(b"OJACT001") + struct.pack("<3I2f", nb, len(tracks), nv, 5., 73.) + bones
+    result = bytearray(b"RJACT001") + struct.pack("<3I2f", nb, len(tracks), nv, 5., 73.) + bones
     for track in tracks:
         rotation = track["kind"] == "rotation"
         result += struct.pack("<3I", track["target"], 0 if rotation else 1, len(track["keys"]))

@@ -30,8 +30,8 @@ while($ancestor){
 $resolved=(Resolve-Path -LiteralPath $Path).ProviderPath
 if((Get-Item -LiteralPath $resolved).Length -gt 16782464){throw 'MFT input exceeds supported size.'}
 $bytes=[IO.File]::ReadAllBytes($resolved)
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.MFT.psm1') -Force
-$font=Read-OpenJadeMFT $bytes
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.MFT.psm1') -Force
+$font=Read-ReJadeMFT $bytes
 function SignedByte([int]$value){if($value -ge 128){return $value-256};return $value}
 $pen=0;$minX=0;$maxX=0;$minY=0;$maxY=0
 $placements=@(foreach($character in $Text.ToCharArray()){
@@ -47,10 +47,10 @@ $placements=@(foreach($character in $Text.ToCharArray()){
 $width=($maxX-$minX)+32;$height=($maxY-$minY)+32
 if($width -gt 16384 -or $height -gt 1024){throw 'Specimen dimensions exceed supported bounds.'}
 $originX=16-$minX;$baseline=16-$minY
-if (-not ('OpenJade.Dds' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot '../src/OpenJade.Dds.cs') }
+if (-not ('ReJade.Dds' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot '../src/ReJade.Dds.cs') }
 
 # Compose white glyphs into a transparent RGBA image.
-$image = [OpenJade.DdsImage]::new()
+$image = [ReJade.DdsImage]::new()
 $image.Width = $width
 $image.Height = $height
 $image.Rgba = [byte[]]::new($width * $height * 4)
@@ -73,10 +73,10 @@ foreach ($p in $placements) {
 
 [void][IO.Directory]::CreateDirectory($root)
 [IO.File]::WriteAllBytes((Join-Path $root 'source.mft'), $bytes)
-[OpenJade.Dds]::SavePng($image, (Join-Path $root 'text.png'), $false)
+[ReJade.Dds]::SavePng($image, (Join-Path $root 'text.png'), $false)
 
 # The diagnostic image uses an opaque background and a baseline guide.
-$preview = [OpenJade.DdsImage]::new()
+$preview = [ReJade.DdsImage]::new()
 $preview.Width = $width
 $preview.Height = $height
 $preview.Rgba = [byte[]]::new($width * $height * 4)
@@ -100,7 +100,7 @@ for ($y = 0; $y -lt $height; $y++) {
         $preview.Rgba[$offset + 3] = 255
     }
 }
-[OpenJade.Dds]::SavePng($preview, (Join-Path $root 'preview.png'), $false)
+[ReJade.Dds]::SavePng($preview, (Join-Path $root 'preview.png'), $false)
 $placements | Export-Csv (Join-Path $root 'placements.csv') -NoTypeInformation -Encoding utf8NoBOM
 $sha=[Security.Cryptography.SHA256]::Create()
 try{$hash=[BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','')}finally{$sha.Dispose()}

@@ -11,7 +11,7 @@
 param([Parameter(Mandatory)][string]$Path,[string]$OutputDirectory)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.BIGCompression.psm1')
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.BIGCompression.psm1')
 if($OutputDirectory){
     $separator = [IO.Path]::DirectorySeparatorChar
     $root = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)))
@@ -24,7 +24,7 @@ if($OutputDirectory){
         $ancestor=[IO.Path]::GetDirectoryName($ancestor)
     }
 }
-$result=Get-OpenJadeBIGCompression -Path $Path
+$result=Get-ReJadeBIGCompression -Path $Path
 if($OutputDirectory){
     [void][IO.Directory]::CreateDirectory($root)
     $result.Summary | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'summary.json') -Encoding utf8NoBOM

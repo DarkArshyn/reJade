@@ -29,9 +29,9 @@ impl ReleaseControl {
 mod tests {
     use super::*;
     #[test]
-    #[ignore = "Requires OPENJADE_RELEASE_CAPTURE, existing GOG input/controller/stage records"]
+    #[ignore = "Requires REJADE_RELEASE_CAPTURE, existing GOG input/controller/stage records"]
     fn original_rates_and_exit_frames() {
-        let dir = std::path::PathBuf::from(std::env::var("OPENJADE_RELEASE_CAPTURE").unwrap());
+        let dir = std::path::PathBuf::from(std::env::var("REJADE_RELEASE_CAPTURE").unwrap());
         let u = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
         let f = |b: &[u8], o: usize| f32::from_bits(u(b, o));
         let mut dt = std::collections::BTreeMap::new();
@@ -88,9 +88,9 @@ mod tests {
         eprintln!("Action3: {count} rates, six exact exit frames, max error {max_error}");
     }
     #[test]
-    #[ignore = "Requires OPENJADE_RELEASE_SCENE with original assets"]
+    #[ignore = "Requires REJADE_RELEASE_SCENE with original assets"]
     fn original_release_pose_and_presentation_independence() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_RELEASE_SCENE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_RELEASE_SCENE").unwrap());
         let actor = crate::Scene::load(&path).unwrap().actor.unwrap();
         let step = actor.step.as_ref().unwrap();
         assert!(step.release.is_some());

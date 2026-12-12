@@ -9,7 +9,7 @@ from prince_ground import grounded_placement
 def verify(menu,actor,merged,source,capture):
     old=read_scene(menu);new=read_scene(merged);prince=read_scene(actor);placement,grounding=grounded_placement(Resources([source]))
     encoded=merged.with_suffix('.placement').read_bytes()
-    assert encoded[:8]==b'OJAPL001' and len(encoded)==76
+    assert encoded[:8]==b'RJAPL001' and len(encoded)==76
     assert struct.unpack_from('<I',encoded,8)[0]==old['nv']
     actual=np.frombuffer(encoded,'<f4',16,12).reshape(4,4)
     assert np.array_equal(actual,placement.astype('<f4'))

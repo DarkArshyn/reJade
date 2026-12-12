@@ -1,9 +1,12 @@
 # BF: observed index layout
 
-Status: implementation model established through local research; not a general Jade
-Engine specification. Reviewed 2026-10-09.
+Initial specification: 2026-10-09.
+Last documentation review: 2026-12-12.
 
-Reproducible implementation: `src/OpenJade.BF.psm1`. Validation procedure:
+Status: implementation model established through local research; not a general Jade
+Engine specification.
+
+Reproducible implementation: `src/ReJade.BF.psm1`. Validation procedure:
 `tests/Test-BF.ps1`. Both are included in this project. See the dated BF
 observation record for the local dataset used to verify this model.
 

@@ -1,17 +1,17 @@
-# OpenJade developer guide
+# reJade developer guide
 
 [Project overview](README.md) · [Native engine guide](engine/README.md) · [Research observations](docs/observations/)
 
-**Documentation snapshot: 2026-12-11**
+**Documentation snapshot: 2026-12-12**
 
 This document describes the current development workflows and points to dated evidence. It's not a compatibility guarantee. Original game inputs remain read-only.
 
 ## Development environment
 
 - Windows remains the primary development and integration platform.
-- The Rust engine has undergone native build, test and Vulkan validation on Windows, Linux and macOS. See [Platform and tool validation](#platform-and-tool-validation).
+- The Rust engine has undergone native build, test and Vulkan validation on Windows, Linux and macOS. Following the reJade migration, the updated implementation has been revalidated on Windows. Post-migration Linux and macOS validation remains pending. See [Platform and tool validation](#platform-and-tool-validation).
 - PowerShell 7.6 LTS is the required research shell, replacing Windows PowerShell 5.1.
-- Core PowerShell research workflows and selected Python workflows have been validated on Windows x86_64, Linux x86_64 and macOS ARM64.
+- Core PowerShell research workflows and selected Python workflows have been validated on Windows x86_64, Linux x86_64 and macOS ARM64. The renamed reJade research toolchain has subsequently been validated on Windows.
 - Rust/Cargo, ash, winit and Vulkan are used for the native engine. Platform-specific build requirements are documented in [engine/README.md](engine/README.md#prerequisites).
 - The Vulkan SDK provides `glslc` for shader compilation. Khronos validation layers can be enabled for runtime checks.
 - Python with Pillow and NumPy supports research and exports; tkinter is used by the separate Python menu simulation.
@@ -36,9 +36,13 @@ Tool versions and platform requirements may vary. Consult the engine guide and [
 | See development priorities | [Roadmap and milestones](#roadmap-and-milestones) |
 
 > [!IMPORTANT]
-> A fresh clone contains neither original game resources nor generated `reports/` or native scene/UI bundles.  
-Rust source-level checks can be run without distributing game assets and prepared visual previews require locally generated data.  
-Many examples below refer to **previously generated research reports**, not inputs available in a fresh checkout.
+> A fresh clone contains neither original game resources nor generated `reports/` or native scene/UI bundles.
+>
+> Source-level checks and synthetic tests can be run without original game assets. Visual previews require locally prepared resources.
+>
+> The current reference menu package uses `reports/generated/tsot/`.
+>
+> Some resource-preparation workflows still depend on previously generated research reports and private native captures. A fully reproducible preparation workflow from a clean checkout remains under development.
 
 ## Platform and tool validation
 
@@ -135,6 +139,38 @@ The manifest covered the selected research source tree, not every file in the re
 
 Following integration into the primary Windows repository, all 145 reference source files were verified again and all 398 synthetic checks passed.
 
+### reJade migration validation
+
+Following the project rename from OpenJade to reJade, the updated research toolchain, interchange formats and native Rust engine were validated on Windows x86_64 on **2026-12-12**.
+
+| Validation | Result |
+| --- | ---: |
+| PowerShell syntax validation | 39/39 files |
+| PowerShell synthetic checks | 398 passed |
+| PowerShell checks with original resources | 652 passed |
+| Python syntax validation | 187/187 files |
+| Python unit tests | 216 passed |
+| Rust workspace compilation | Passed |
+| Rust formatting checks | Passed |
+| Rust workspace tests | 90 passed, 34 ignored |
+| Ghidra Headless | Targeted camera analysis passed |
+| Final menu and native UI binary payload comparisons | 37/37 identical |
+| Vulkan validation sessions | 17 |
+| Presented Vulkan frames | 20,096 |
+| Reported Vulkan validation errors | 0 |
+
+The PowerShell checks with original resources include the synthetic checks. The optional native miniLZO differential comparison was not repeated during this migration.
+
+The final menu package and native UI were regenerated using the renamed exporters. Their binary payloads are identical to the corresponding historical OpenJade packages, excluding the eight-byte interchange signatures.
+
+The migration also validated selected historical package readers, mixed-generation packages, native menu profile creation and the optional external graphics settings bridge.
+
+Strict Clippy validation remains blocked by 17 diagnostics also reproduced against the pre-migration OpenJade source tree. No additional diagnostics were observed in the equivalent comparison.
+
+The current locally generated reference package is located under `reports/generated/tsot/`.
+
+Post-migration Linux and macOS validation remains pending. These results do not establish original-game pixel parity, complete runtime fidelity or game playability.
+
 ### Scope and limitations
 
 - Native engine support remains experimental outside the primary development environment.
@@ -157,8 +193,8 @@ The table describes **implementation scope**, not original-game fidelity. A veri
 | Native menu | Rust-drawn screens, profiles, keyboard-label capture, confirmations, gamma/filtering/resolution/V-Sync persistence | No real game saves, gameplay bindings, audio or gameplay |
 | Scene and camera | Reconstructed Sands of Time menu scene, texture/material paths, Camera02 nine-second baked transition | Original runtime scripting, full render-state and lighting parity unverified |
 | Scene effects | Selected animated UVs, palms, curtains, rain/splash, birds/flies, pollen, fog, cursor glow, fixtures and partial postprocessing | Native timing/random-state synchronization and full effect composition unresolved |
-| Prince diagnostics | Original-resource animation/skinning, equipment, lighting, sword reflection and the observed menu idle sequence tied to Camera02 | Absolute startup phase, general action selection, remaining secondary controllers and gameplay are incomplete |
-| Platform coverage | Windows primary; bounded native Rust/Vulkan validation and common PowerShell 7.6 LTS research tool validation on Windows, Linux and macOS | Selected hardware, formats and workflows only; no exhaustive toolchain or future compatibility guarantee |
+| Prince diagnostics | Original-resource animation/skinning, equipment, lighting, sword reflection, Camera02-linked idle sequencing and experimental keyboard-controlled locomotion with selected source-backed transitions and turning actions | General collision response, complete native action selection, remaining secondary controllers and gameplay are incomplete |
+| Platform coverage | Windows primary; historical Rust/Vulkan and PowerShell 7.6 LTS validation on Windows, Linux and macOS; post-migration reJade validation on Windows | Post-migration Linux and macOS validation pending; selected hardware, formats and workflows only |
 
 **Validation vocabulary:**
 - `implemented` = present within a specified scope
@@ -175,7 +211,13 @@ The table describes **implementation scope**, not original-game fidelity. A veri
 3. For a visual preview, use original resources from your own installation and prepare the local exports described under [Native menu workflow](#native-menu-workflow) or [Actor diagnostics](#actor-diagnostics).
 4. For archives, resource analysis and research exports, install [PowerShell 7.6 LTS](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell?view=powershell-7.6) and follow [Research tool setup](#research-tool-setup) for the relevant platform.
 
-Exporters commonly require **previously generated research reports**. They do not replace archive extraction or automatically reconstruct the full dependency chain from a clean clone. Output directories generally must be new; generated files belong under ignored `reports/`, never under `game/`.
+Exporters currently require a combination of original game resources, decoded intermediate data and previously generated research metadata.
+
+The current reference package is organized under `reports/generated/tsot/`.
+
+A consolidated resource-preparation workflow is planned to reduce dependencies on historical reports, private working directories and manually prepared intermediate resources.
+
+Output directories generally must be new and generated files belong under ignored `reports/`, never under `game/`.
 
 ## Project structure
 
@@ -186,10 +228,11 @@ Exporters commonly require **previously generated research reports**. They do no
 | `src/` | Research decoders/exporters, helpers and legacy Python simulation |
 | `tools/` | Research command wrappers and Ghidra helpers |
 | `tests/` | Synthetic unit tests and optional local-data/GPU integration checks |
-| `docs/formats/` | Observed resource layouts and OpenJade interchange formats |
+| `docs/formats/` | Observed resource layouts and reJade interchange formats |
 | `docs/observations/` | Dated research findings; historical limitations are date-specific |
 | `docs/decisions/`, `references/` | Architecture decisions and external research provenance |
 | `reports/` | Local generated reports, exports, bundles and captures; excluded from Git |
+| `reports/generated/` | Current locally generated reference packages |
 | `game/` | Read-only, user-provided game files; excluded from Git |
 
 ### Local game-directory naming
@@ -229,11 +272,14 @@ The canonical [architecture direction and roadmap](docs/decisions/0002-runtime-d
 | Prince actor diagnostics | Prepared skeletal/equipment/idle preview; native locomotion and collision research | [Understanding / implementation / validation matrix](docs/decisions/0002-runtime-direction.md#prince-research-boundary); property-table provenance and contact response coverage |
 | Core game systems | Not playable; no general gameplay runtime or native archive loader | Progress from bounded source-backed control to a menu loaded from original data, then a first playable area |
 | Other games | Objectives only | Independent version/resource/runtime research for each title |
-| Cross-platform | Initial Windows/Linux/macOS Rust validation in recorded configurations; common PowerShell 7.6 LTS research workflows validated on all three platforms | Repeat validation on new versions, hardware and drivers; extend coverage of remaining preparation and research workflows |
+| Cross-platform | Historical Windows/Linux/macOS Rust and PowerShell 7.6 LTS validation; post-migration reJade validation completed on Windows | Repeat post-migration validation on Linux and macOS; extend coverage of resource preparation and integration workflows |
+| Resource preparation and reproducibility | Current reference menu and actor packages regenerated with reJade exporters; binary payload parity verified against historical packages | Consolidate preparation workflows, remove operational dependencies on historical reports and provide a documented clean-checkout workflow |
 
 There is no reliable overall completion percentage, release date or guaranteed schedule. Test counts and resource coverage are not proxies for overall engine completeness.
 
 ## Testing and validation
+
+See the [validation inventory](docs/validation-inventory.md) for private fixtures and individual ignored Rust tests.
 
 ### Native Rust engine
 
@@ -241,11 +287,21 @@ From `engine/`:
 
 ```shell
 cargo fmt --all --check
-cargo clippy --workspace -- -D warnings
+cargo check --workspace
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo build --workspace
 ```
 
-These commands are *instructions*, not claims that every check ran on every platform. The specific Linux/macOS outcomes above come from the **2026-11-14** validation. Local Vulkan smoke tests additionally require the relevant GPU/driver, validation layers where applicable, and prepared scene bundles.
+These commands are *instructions*, not claims that every check ran on every platform.
+
+The recorded Linux and macOS results come from the **2026-11-14** validation. Post-migration Windows results are documented under [reJade migration validation](#rejade-migration-validation).
+
+Strict Clippy checks currently report known pre-migration diagnostics. Compilation, formatting and default workspace tests passed during the reJade migration.
+
+Ignored tests require explicitly prepared source resources, native reference samples or other private fixtures. Inspect their individual requirements before execution.
+
+Local Vulkan smoke tests additionally require the relevant GPU/driver, validation layers where applicable, and prepared scene bundles.
 
 ### PowerShell research tools
 
@@ -330,17 +386,19 @@ The recorded cross-platform campaign used an existing reference DLL on Windows. 
 From the repository root, using the Python interpreter configured in [Research tool setup](#research-tool-setup):
 
 ```powershell
-& $pythonPath -m unittest discover -s tests -p 'test_export_engine*.py'
-& $pythonPath -m unittest discover -s tests -p 'test_native_mips.py'
-& $pythonPath -m unittest discover -s tests -p 'test_menu_postprocess.py'
-& $pythonPath -m unittest discover -s tests -p 'test_menu_blur.py'
+& $pythonPath -m unittest discover -s tests -p 'test_*.py' -v
+& $pythonPath -c "import ast; from pathlib import Path; files=[p for root in ('src','tests','tools') for p in Path(root).rglob('*.py')]; [ast.parse(p.read_bytes(),filename=str(p)) for p in files]; print(f'PASS: {len(files)} Python files parsed successfully')"
 ```
 
-These are selected test entry points. They were not all independently executed as part of the 2026-11-26 cross-platform research tool validation.
+The default Python unit-test discovery workflow passed **216 tests** on Windows during the reJade migration on 2026-12-12.
 
-Many other test scripts require private reports or game-derived fixtures. Read the corresponding [observation](docs/observations/) before running them.
+All 187 Python source, test and tool files also passed syntax validation.
 
-Historical numbers such as 27, 30, 37 or 57 passing tests describe **earlier runs**, not the size of the latest suite.
+Integration scripts are separate from the default unit-test discovery workflow. They may require original game resources, locally generated packages, private native captures or a working Vulkan environment.
+
+Read the corresponding [research observation](docs/observations/) and inspect each integration script's input requirements before execution.
+
+Historical test counts describe earlier validation runs and must not be interpreted as the size of the current test suite.
 
 A passing Vulkan smoke run does not prove original-game pixel parity.
 
@@ -350,32 +408,61 @@ The Rust viewer draws the reconstructed menu over the 3D scene in one window. It
 
 ### Preparing assets
 
-The following is an **existing-report workflow**, not a clean-clone build recipe. Run from the repository root on the documented research environment; replace report paths with your own generated inputs and use new output directories.
+Read the [resource dependency map](docs/resource-preparation.md) first. Pass the extracted menu directory with `--asset-root`. Both UI exporters and the complete simulation use this directory for pop4common.mgm and texture/. If omitted, they use reports/POPData-extracted/menu relative to the source checkout. They never select a path from experiment.json. To replay a historical extraction, specify its root explicitly. The separate prototype viewer still uses report metadata.
+
+The following is an **existing-report workflow**, not a clean-clone build recipe.
+
+The current reJade exporters generate new `.rjscene` and `.rjui` packages from locally prepared source resources.
+
+Run from the repository root, replace report paths with your own prepared inputs and use new output directories. Do not overwrite historical research reports.
+
+A consolidated resource-preparation workflow remains under development.
 
 Run these commands using PowerShell 7.6 LTS and the Python interpreter configured in [Research tool setup](#research-tool-setup).
 
 ```powershell
-& $pythonPath src/assemble_menu_scene.py reports/menu3d-focused-4d627a9470c84b73bfc16ae467514310/FF000CB9-decoded/decoded.bin reports/menu-sky-moon-20261030/source-final --yaw 0 --pitch 0 --fov 59.37908
-& $pythonPath src/export_engine_materials.py reports/menu-sky-moon-20261030/source-final reports/camera02-transition-20261026/preview/poses.json reports/palm-runtime-20261101 --palm-source reports/menu3d-focused-4d627a9470c84b73bfc16ae467514310/FF000CB9-decoded/decoded.bin
-& $pythonPath src/export_engine_ui.py reports/menu-effects-fix-8796132f9b234657a4a88218be9cb644 reports/menu3d-focused-4d627a9470c84b73bfc16ae467514310/FF000CB9-decoded/decoded.bin reports/engine-ui-20261028
-foreach ($size in 10,12,14,16,18,20,22,24,26,28,36,48) { ./tools/Read-MFT.ps1 -Path "reports/POPData-extracted/menu/fonts/atlantis mf regular $size.mft" -OutputDirectory "reports/native-ui-fonts-20261029/$size" | Out-Null }
-& $pythonPath src/export_native_menu.py reports/menu-effects-fix-8796132f9b234657a4a88218be9cb644 reports/engine-ui-20261028/menu.ojui reports/engine-ui-scale-20261029 --fonts reports/native-ui-fonts-20261029
+$exportRoot = Join-Path (Resolve-Path ./reports).Path ("tsot-preparation-" + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $exportRoot -ErrorAction Stop | Out-Null
+$decodedMenu = './reports/menu3d-focused-4d627a9470c84b73bfc16ae467514310/FF000CB9-decoded/decoded.bin'
+$geometry = './reports/menu-sky-moon-20261030/source-final'
+$camera = './reports/camera02-transition-20261026/preview/poses.json'
+$uiReport = './reports/menu-effects-fix-8796132f9b234657a4a88218be9cb644'
+$fonts = './reports/native-ui-fonts-20261029'
+$uiAssets = './reports/POPData-extracted/menu'
+$sceneOutput = Join-Path $exportRoot 'scene'
+$uiInitialOutput = Join-Path $exportRoot 'ui-initial'
+$uiNativeOutput = Join-Path $exportRoot 'ui-native'
+& $pythonPath ./src/export_engine_materials.py $geometry $camera $sceneOutput --animate-uv --palm-source $decodedMenu
+& $pythonPath ./src/export_engine_ui.py $uiReport $decodedMenu $uiInitialOutput --asset-root $uiAssets
+& $pythonPath ./src/export_native_menu.py $uiReport (Join-Path $uiInitialOutput 'menu.rjui') $uiNativeOutput --fonts $fonts --asset-root $uiAssets
 ```
 
 > [!NOTE]
-> These paths document the development workstation's research lineage. A newcomer cannot execute them from a fresh clone without first reproducing the required extractions and reports. Some older bundles do not include later fog, cursor or actor sidecars. The complete historical native asset-preparation pipeline was not independently revalidated on all platforms during the PowerShell migration.
+> These input paths document the development workstation's research lineage. They are not available in a fresh checkout.
+>
+> The current exporters generate reJade scene and UI packages without overwriting the historical OpenJade packages.
+>
+> This example prepares the menu environment and native UI, but does not assemble the complete animated Prince actor.
+>
+> Consolidating the complete resource dependency chain into a reproducible preparation workflow remains a development objective.
 
 ### Launching the prepared viewer
 
 From `engine/`, with a locally prepared scene and UI bundle:
 
 ```powershell
-cargo run -p jade-viewer -- --scene ../reports/menu-fog-cursor-20261108/menu.ojscene --menu ../reports/menu-fog-cursor-20261108/ui/menu.ojui --color-pipeline legacy-unorm --validation
+cargo run -p jade-viewer -- --scene ../reports/generated/tsot/menu/menu.rjscene --menu ../reports/generated/tsot/ui/menu.rjui --color-pipeline legacy-unorm --validation
 ```
 
-For the newer fixture-animation snapshot, see [fixture integration](docs/observations/2026-11-10-vulkan-fixtures.md). The command above is a **documented example**, not a verified universal latest package. Keep sidecars (`menu.fog`, `menu.trunk`, `menu.fixtures`, etc., where required) beside the scene. The [engine guide](engine/README.md) is the reference for current CLI arguments.
+The command above uses the current locally generated reJade reference package, validated on Windows on 2026-12-12.
 
-**Controls and behavior:** mouse/keyboard navigation, up to five OpenJade-only menu profiles, keyboard-binding label capture, and gamma/filtering/window-size/V-Sync settings committed after confirmation. Values are saved in a local `.ojmenu` file rather than the game's original profiles. Starting a new game only plays the precomputed Camera02 transition; it does not start gameplay. The viewport remains 4:3 through resizing.
+It includes the reconstructed menu environment, native UI, supported environmental effects and experimental Prince animation and movement systems.
+
+Keep the required scene sidecars beside `menu.rjscene`. The reference package is not distributed with the repository and must be prepared locally.
+
+The [engine guide](engine/README.md) is the reference for current CLI arguments. Historical fixture-animation evidence remains available in the [fixture integration observation](docs/observations/2026-11-10-vulkan-fixtures.md).
+
+**Controls and behavior:** mouse/keyboard navigation, up to five reJade-only menu profiles, keyboard-binding label capture, and gamma/filtering/window-size/V-Sync settings committed after confirmation. Values are saved in a local `.rjmenu` file rather than the game's original profiles. Starting a new game only plays the precomputed Camera02 transition; it does not start gameplay. The viewport remains 4:3 through resizing.
 
 **Rendering limitations:** material/filtering options are diagnostic, fog/particle RNG phase and activation are not fully synchronized to the original game, and lighting/transparency/postprocessing fidelity is incomplete. Avoid describing scene snapshots with older counts (such as 48 objects) as the current universal inventory.
 
@@ -396,17 +483,25 @@ See the [engine guide](engine/README.md#viewer-command-line-options) and the lin
 
 ## Actor diagnostics
 
-The next playable milestone is bounded keyboard/mouse control on the balcony. The [controls text investigation](docs/observations/2026-11-24-prince-controls-text.md) identifies action-name evidence in `pop4pclocal.dat`, its limits, and the required native locomotion/collision measurements. Movement, language switching and level loading are not implemented by this research. The [first native movement capture](docs/observations/2026-11-24-prince-forward-capture.md) separates turning and translation, resolves seven animation-table entries and identifies actor-root channels; physical input timing and two locomotion encodings remain unresolved. [Transition selection](docs/observations/2026-11-24-prince-transition-selection.md) now links request 4 to intermediate action 16 in original resources. The rejected clips are narrowed to their final non-transform tracks; direct root-curve displacement does not yet match the capture.
+The next playable milestone is bounded keyboard/mouse control on the balcony, including source-backed collision handling.
+
+Experimental keyboard-controlled movement is already available in prepared native menu packages, including start, walk, stop, rest, release and selected turning actions.
+
+Earlier research established the foundations of this implementation. The [controls text investigation](docs/observations/2026-11-24-prince-controls-text.md) identifies action-name evidence in `pop4pclocal.dat` and the required native locomotion/collision measurements. The [first native movement capture](docs/observations/2026-11-24-prince-forward-capture.md) separates turning and translation, resolves seven animation-table entries and identifies actor-root channels. [Transition selection](docs/observations/2026-11-24-prince-transition-selection.md) links request 4 to intermediate action 16 in original resources.
+
+These observations describe their respective historical research boundaries. The current implementation is documented under [Optional keyboard-controlled source step](#optional-keyboard-controlled-source-step).
+
+General collision response, complete native action selection, mouse-controlled gameplay, language switching and level loading remain incomplete or unimplemented.
 
 These are **experimental validation previews**, not playable characters or general-purpose runtime actor loading. The Prince diagnostic evaluates 62 body bones and 35 body transform channels from a 37-track clip. The dagger uses source-backed sheath constraints, and vertex RGB updates with animated normals. Isolated legacy previews retain captured light parameters; absolute startup phase, other secondary controllers and general action selection remain incomplete. The optional `.idle` sidecar adds the 36 local transform channels of the alternative clip and the observed menu-only sequence.
 
-From `engine/`, with the previously prepared local `.ojscene` and `.actor` sidecar:
+From `engine/`, with a locally generated Prince scene and its associated actor sidecars:
 
 ```powershell
-cargo run -p jade-viewer -- --scene ../reports/prince-sheath-animation-20261114/prince.ojscene --color-pipeline legacy-unorm --validation
+cargo run -p jade-viewer -- --scene PATH_TO_PRINCE.rjscene --color-pipeline legacy-unorm --validation
 ```
 
-Keep the `.actor`, `.sheath` and `.actorlight` sidecars beside the isolated scene.
+Keep the associated actor sidecars beside the isolated scene, including `.actor`, `.sheath`, `.actorlight`, `.actororigins`, `.reflection` and `.swordmips`, where generated.
 
 Prepared menu exports now derive ambient and three named light terms from original scene resources. The generated direction now follows the active camera for the placed Prince. [Runtime and final-pixel checks](docs/observations/2026-11-17-camera02-runtime-light.md) verify the calculation, its visible contribution in Vulkan and endpoint frame timings. [Receiver origins](docs/observations/2026-11-17-receiver-origins.md) now follow Spine2 for the support and Head for the face; nine other components retain the Prince root. The [sword reflection](docs/observations/2026-11-17-sword-vulkan.md) now follows animated normals and the active camera, using its original texture and tint; the other two sword groups retain their measured diffuse material. [Material selection](docs/observations/2026-11-22-sword-material-selection.md) now uses the verified last-entry bound from the original pack instead of a sword-specific material key. GOG final-pixel parity remains unresolved. See [source-light validation](docs/observations/2026-11-17-prince-source-lights.md).
 
@@ -417,11 +512,24 @@ The first diagnostic sheath cycle is prepared at load time; subsequent steps pre
 The prepared balcony integration additionally uses `.placement` and preserves the menu's effect sidecars:
 
 ```powershell
-cargo run -p jade-viewer -- --scene ../reports/menu-prince-idle-20261123/menu.ojscene --menu ../reports/menu-fixtures-20261110/ui/menu.ojui --color-pipeline legacy-unorm --validation
+cargo run -p jade-viewer -- --scene ../reports/generated/tsot/menu/menu.rjscene --menu ../reports/generated/tsot/ui/menu.rjui --color-pipeline legacy-unorm --validation
 ```
 
-This example requires existing local exports, including `menu.idle` for the new sequence. `src/export_prince_idle.py <scene.actor> <scene.idle> --sources <decoded actor bundles>` generates that optional sidecar from original clip `330010E9`, verifies the source skeleton and refuses to overwrite an existing output. Older packages without `.idle` retain their previous single-clip preview. This example requires existing local exports. Initial Z now comes from the original balcony collision triangle; checkpoint XY and orientation are preserved. The engine applies this placement to animated vertices through `.placement`. See [grounded menu integration](docs/observations/2026-11-15-prince-grounded-integration.md) for source/native comparisons, tests and frame timings. Continuous collision and player movement are not implemented.
-The prepared Prince idle menu has subsequently undergone native runtime validation on Linux and macOS. This doesn't establish complete cross-platform validation of every actor diagnostic or preparation workflow.
+This example requires the locally generated reJade reference package, including `menu.idle` for the additional source-backed idle sequence.
+
+`src/export_prince_idle.py <scene.actor> <scene.idle> --sources <decoded actor bundles>` generates the optional sidecar from original clip `330010E9`, verifies the source skeleton and refuses to overwrite an existing output.
+
+Older packages without `.idle` retain their previous single-clip preview.
+
+Initial Z is derived from the original balcony collision triangle, while checkpoint XY and orientation are preserved. The engine applies this placement to animated vertices through `.placement`.
+
+See [grounded menu integration](docs/observations/2026-11-15-prince-grounded-integration.md) for source/native comparisons, tests and frame timings.
+
+Experimental keyboard-controlled movement is available, but continuous collision response and complete native locomotion remain unimplemented.
+
+Historical Prince idle menu packages underwent native runtime validation on Linux and macOS before the reJade migration.
+
+The regenerated reJade reference package has subsequently been validated on Windows. Post-migration Linux and macOS runtime validation remains pending.
 
 [Balcony pose and loop validation](docs/observations/2026-11-15-prince-balcony-validation.md) adds five repeatable endpoint-camera captures and a live frame-time baseline. The measured four-second sheath reset discontinuity is corrected by [preserving controller state across native-observed body loops](docs/observations/2026-11-15-prince-sheath-loop.md). Initial collision-based placement is validated; dynamic collision, native startup and general action selection remain unimplemented or unvalidated. See the [ground-placement measurements](docs/observations/2026-11-15-prince-ground-placement.md): the native origin is stable; the subsequent [native contact capture](docs/observations/2026-11-15-prince-native-ground.md) identifies the supporting collision triangle.
 
@@ -436,13 +544,13 @@ Research lineage and reproducible fixture requirements:
 
 ### Optional keyboard-controlled source step
 
-A separate prepared package now combines original start, walking, stop and rest clips. After Start New Game and Camera02, hold **Up/Down/Left/Right**, combine arrows for diagonals, release to pass through action 3, the stop clip and return to rest, or press **Escape** to return/reset. Opposite keys cancel; diagonals do not increase speed. Walking accumulates root displacement across clip loops instead of freezing after the start clip.
+The current reJade reference package combines original start, walking, stop and rest clips, together with the supported release, turning and rapid-reversal animations. After Start New Game and Camera02, hold **Up/Down/Left/Right**, combine arrows for diagonals, release to pass through action 3, the stop clip and return to rest, or press **Escape** to return/reset. Opposite keys cancel; diagonals do not increase speed. Walking accumulates root displacement across clip loops instead of freezing after the start clip.
 
 ```powershell
-cargo run -p jade-viewer -- --scene ../reports/menu-prince-rapid-20261211/menu.ojscene --menu ../reports/menu-fixtures-20261110/ui/menu.ojui --color-pipeline legacy-unorm --validation
+cargo run -p jade-viewer -- --scene ../reports/generated/tsot/menu/menu.rjscene --menu ../reports/generated/tsot/ui/menu.rjui --color-pipeline legacy-unorm --validation
 ```
 
-This requires the local prepared package. `src/export_prince_step.py <scene.actor> <output> --sources <decoded bundles> --action <id>` exports the original transform tracks: action 16 to `.step`, 4 to `.walk`, 17 to `.stop`, and 1 to `.rest`. The walk/stop/rest set is loaded together. Packages containing only `.step` retain the finite diagnostic; packages without it retain the earlier idle-only behavior.
+This requires the locally generated reJade reference package. All supported movement clips in this package were regenerated from the new reJade actor and original decoded actor bundles. `src/export_prince_step.py <scene.actor> <output> --sources <decoded bundles> --action <id>` exports the original transform tracks: action 16 to `.step`, 4 to `.walk`, 17 to `.stop`, and 1 to `.rest`. The walk/stop/rest set is loaded together. Packages containing only `.step` retain the finite diagnostic; packages without it retain the earlier idle-only behavior.
 
 **Scope:** source-derived animation playback with a prototype input policy, not the complete native locomotion controller. Ordinary clip cadences come from action descriptors; the optional `.release` sidecar implements the captured action-3 cadence and filtered-input exit. General rate modulation remains incomplete. The optional `.blend` sidecar adds bounded source-word start/stop mixing, interrupted-pose retention and source phase alignment. Bounded stationary and moving turns are now available; complete turn selection and root-motion corrections remain unverified. The walk clip's final instruction track is retained in the private export manifest but is not executed. Steering orients forward locomotion toward the command; general turn/back/strafe selection, collision response and mouse control remain incomplete. Equipment uses source transforms while these clips play. The character can leave the balcony because collision response is absent. See [continuous clip validation and source references](docs/observations/2026-12-04-prince-source-step.md#continuous-source-clips-follow-up-2026-12-04).
 
@@ -453,7 +561,7 @@ The [new GOG input/image capture](docs/observations/2026-12-05-prince-capture-re
 
 The [turn integration and evidence](docs/observations/2026-12-11-prince-native-turns.md) adds original stationary turn 7 and moving turn 11, with continuation clips. Export actions 7/8/10 as `.turn7`/`.turn8`/`.turn10` and 11/12/13 as `.turn11`/`.turn12`/`.turn13`. The latest prepared package includes both groups. The optional `.turn14` sidecar adds [rapid reversal 14 and its source transitions](docs/observations/2026-12-11-prince-rapid-turn.md), removing the diagnostic suspension. Export action 14 as `.turn14`; the latest package includes it. Source-map stop bridge 12 is present but its native completion/interruption behavior is not validated. Cached speed currently comes from animated displacement, without collision correction.
 
-The [rendered-motion corrections](docs/observations/2026-12-11-prince-motion-fidelity.md) remove the authored root trajectory from the body before applying actor motion, fix release during continuation clips, and add the measured flat-ground action-4 cadence (12..16). Native GPU pelvis samples and running-loop tests cover these corrections. The existing rapid package can be reused; no resource re-export is needed. Complete body blending, Shift walking and collision parity remain unverified.
+The [rendered-motion corrections](docs/observations/2026-12-11-prince-motion-fidelity.md) remove the authored root trajectory from the body before applying actor motion, fix release during continuation clips, and add the measured flat-ground action-4 cadence (12..16). Native GPU pelvis samples and running-loop tests cover these corrections. The current reJade reference package includes the regenerated rapid-reversal and continuation sidecars. Their binary payloads were verified against the corresponding historical packages during the 2026-12-12 migration validation. Complete body blending, Shift walking and collision parity remain unverified.
 
 ## Research tool setup
 
@@ -543,7 +651,7 @@ Using a dedicated virtual environment is recommended to isolate project dependen
 The following commands create a virtual environment outside the repository:
 
 ```powershell
-$venv = Join-Path $HOME '.venvs/openjade'
+$venv = Join-Path $HOME '.venvs/rejade'
 & $pythonPath -m venv $venv
 $pythonPath = if ($IsWindows) { Join-Path $venv 'Scripts/python.exe' } else { Join-Path $venv 'bin/python' }
 ```
@@ -573,8 +681,8 @@ Keep `$pythonPath` available in the PowerShell session for the commands document
 
 Selected decoding helpers are implemented in C# and loaded through PowerShell.
 
-- `src/OpenJade.Dds.cs` provides DDS decoding and managed PNG generation.
-- `src/OpenJade.Lzo1x.cs` provides managed LZO decoding functionality.
+- `src/ReJade.Dds.cs` provides DDS decoding and managed PNG generation.
+- `src/ReJade.Lzo1x.cs` provides managed LZO decoding functionality.
 
 The PowerShell 7 migration replaces the previous `System.Drawing` dependency with a managed PNG encoder using .NET compression and stream APIs.
 
@@ -672,6 +780,10 @@ Ghidra may report missing external libraries and internal analysis diagnostics. 
 - Preserve the original game resources and their stored byte sequences.
 - Historical asset references may differ in letter case from extracted filenames. Selected menu preparation workflows resolve these names independently of filesystem case sensitivity.
 - Use new output directories under `reports/`.
+- Keep current locally generated reference packages under `reports/generated/`.
+- Preserve historical research reports and their original filenames.
+- Do not use personal working directories or historical reports as undocumented permanent dependencies.
+- Keep runtime packages separate from private native comparison fixtures where practical.
 - Preserve existing output-directory and symbolic-link safety checks.
 - Generated reports use explicit text encodings where applicable.
 - Repository source line-ending policies are defined in `.gitattributes`.
@@ -681,7 +793,13 @@ Keep original archives read-only. Never use `game/` as an output directory.
 
 ## Resource workflows
 
-These are **selected entry points**, not a complete dependency-free export pipeline. Run PowerShell commands from the repository root, adapting input paths to your own legally obtained game installation. Use fresh output directories.
+These are **selected entry points**, not a complete dependency-free export pipeline.
+
+Run PowerShell commands from the repository root, adapting input paths to your own legally obtained game installation. Use fresh output directories.
+
+The current reference package uses reJade interchange formats exclusively. Historical OpenJade packages remain readable for supported compatibility and regression workflows.
+
+A consolidated preparation workflow from original game resources remains under development.
 
 | Task | Command / starting point | Specification or evidence |
 | --- | --- | --- |
@@ -735,7 +853,7 @@ Run the GUI smoke tests:
 
 ```powershell
 pwsh -NoProfile -File ./tools/Show-MenuPrototype.ps1 -ReportDirectory $prototype -PythonPath $pythonPath -SmokeTest
-pwsh -NoProfile -File ./tools/Show-MenuSimulation.ps1 -ReportDirectory $prototype -PythonPath $pythonPath -SmokeTest
+pwsh -NoProfile -File ./tools/Show-MenuSimulation.ps1 -ReportDirectory $prototype -PythonPath $pythonPath -AssetRoot $menu -SmokeTest
 ```
 
 Expected smoke-test results:
@@ -753,7 +871,11 @@ The Python/Tk simulation is a **historical research/reference interface**, separ
 
 The prototype and complete simulation were validated on Windows, Linux and macOS during the PowerShell 7.6 migration.
 
-The optional legacy gamma bridge is not required for native menu settings and was not independently validated across all three platforms.
+The optional legacy gamma bridge is not required for native menu settings.
+
+The migrated `.rjsettings` bridge was validated on Windows on 2026-12-12, including preview, cancellation, confirmation, persistence, restoration of defaults and communication with the Vulkan viewer.
+
+Post-migration cross-platform validation of this bridge remains pending.
 
 From the repository root, using the Python interpreter configured in [Research tool setup](#research-tool-setup):
 
@@ -765,7 +887,7 @@ $reportDirectory = Read-Host 'Path to the generated menu prototype report'
 To launch the complete simulation:
 
 ```powershell
-./tools/Show-MenuSimulation.ps1 -ReportDirectory $reportDirectory -PythonPath $pythonPath
+./tools/Show-MenuSimulation.ps1 -ReportDirectory $reportDirectory -PythonPath $pythonPath -AssetRoot ./reports/POPData-extracted/menu
 ```
 
 The complete simulation report must contain `experiment.json`, `menus-assets/catalog.json` and available referenced resources; screenshots alone are insufficient.
@@ -795,6 +917,12 @@ Detailed historical test counts, hashes, byte offsets, resource IDs, fixture req
 The [enduring architectural principles](docs/decisions/0002-runtime-direction.md#priorities-and-enduring-principles) guide future changes. Proposed module/crate boundaries require a separate implementation review; the roadmap does not authorize a refactor.
 
 - Keep original inputs read-only; never commit game binaries, extracted copyrighted resources, personal captures or generated bundles.
+- Generate new interchange packages using reJade signatures and extensions.
+- Retain historical OpenJade package compatibility where explicitly supported.
+- Preserve historical research evidence rather than rewriting its original filenames, signatures or recorded results.
+- Prefer reproducible resource-preparation workflows over undocumented dependencies on historical local reports.
+- Keep private native reference samples separate from runtime resource packages.
+- Classify obsolete or redundant research tests before removing them; preserve meaningful regression and differential coverage.
 - Document source edition, resource ID, hash, command, expected output, comparison method and test environment where applicable.
 - Distinguish **observed behavior**, **implementation**, **hypothesis**, and **unverified interpretation**.
 - State the platform, hardware, driver and date for Vulkan/GPU checks. Do not generalize a passing check beyond its measured scope.

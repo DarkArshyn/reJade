@@ -102,7 +102,10 @@ impl Actor {
             .step
             .as_mut()
             .ok_or_else(|| invalid("Blend requires movement clips"))?;
-        if data.len() != 32 || &data[..8] != b"OJBLD001" || step.locomotion.is_none() {
+        if data.len() != 32
+            || !matches!(&data[..8], b"OJBLD001" | b"RJBLD001")
+            || step.locomotion.is_none()
+        {
             return Err(invalid("Invalid bounded movement blend"));
         }
         let words: [u32; 6] = std::array::from_fn(|i| {
@@ -389,9 +392,9 @@ fn advance(time: f64, dt: f64, end: f64) -> f64 {
 mod tests {
     use super::*;
     #[test]
-    #[ignore = "Requires OPENJADE_WALK_SCENE prepared from original resources"]
+    #[ignore = "Requires REJADE_WALK_SCENE prepared from original resources"]
     fn original_continuous_walk_stop_restart_and_frame_rates() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_WALK_SCENE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_WALK_SCENE").unwrap());
         let actor = crate::Scene::load(&path).unwrap().actor.unwrap();
         let step = actor.step.as_ref().unwrap();
         for hz in [30, 60, 144, 240] {
@@ -476,9 +479,9 @@ mod tests {
         assert_eq!(advance(0.5, 0.1, 0.5), 0.5);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_STEP_SCENE prepared from original resources"]
+    #[ignore = "Requires REJADE_STEP_SCENE prepared from original resources"]
     fn original_step_pause_terminal_and_reset() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_STEP_SCENE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_STEP_SCENE").unwrap());
         let scene = crate::Scene::load(&path).unwrap();
         let actor = scene.actor.unwrap();
         let initial = actor.positions(0.);
@@ -505,9 +508,9 @@ mod tests {
         assert_eq!(actor.positions(0.), initial);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_STEP_SCENE prepared from original resources"]
+    #[ignore = "Requires REJADE_STEP_SCENE prepared from original resources"]
     fn original_eight_directions_equal_distance_and_no_turn_jump() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_STEP_SCENE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_STEP_SCENE").unwrap());
         let actor = crate::Scene::load(&path).unwrap().actor.unwrap();
         let mut distances = Vec::new();
         for hz in [30, 60, 144, 240] {

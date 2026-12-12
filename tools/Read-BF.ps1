@@ -11,5 +11,5 @@
 param([Parameter(Mandatory)][string]$Path)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.BF.psm1') -Force
-(Get-OpenJadeBFArchive -Path $Path).Entries
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.BF.psm1') -Force
+(Get-ReJadeBFArchive -Path $Path).Entries

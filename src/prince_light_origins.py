@@ -19,4 +19,4 @@ def encode(resources, report):
         else:raise ValueError('Unverified lighting receiver')
         origins.extend([bone]*count)
     if len(origins)!=report['triangles']*3:raise ValueError('Receiver count mismatch')
-    return b'OJAORG01'+struct.pack('<I',len(origins))+struct.pack('<'+'I'*len(origins),*origins)
+    return b'RJAORG01'+struct.pack('<I',len(origins))+struct.pack('<'+'I'*len(origins),*origins)

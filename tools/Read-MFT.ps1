@@ -9,11 +9,11 @@ The atlas is an inspection image; game alpha and text layout are not validated.
 param([Parameter(Mandatory)][string]$Path,[string]$OutputDirectory)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.MFT.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.MFT.psm1') -Force
 $resolved=(Resolve-Path -LiteralPath $Path).ProviderPath
 if((Get-Item -LiteralPath $resolved).Length -gt 16782464){throw 'MFT input exceeds supported size.'}
 $bytes=[IO.File]::ReadAllBytes($resolved)
-$font=Read-OpenJadeMFT -Bytes $bytes
+$font=Read-ReJadeMFT -Bytes $bytes
 $sha=[Security.Cryptography.SHA256]::Create()
 try{$hash=[BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','')}finally{$sha.Dispose()}
 if($OutputDirectory){
@@ -27,13 +27,13 @@ if($OutputDirectory){
         if((Test-Path -LiteralPath $ancestor) -and ((Get-Item -LiteralPath $ancestor -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Output path contains a reparse point.'}
         $ancestor=[IO.Path]::GetDirectoryName($ancestor)
     }
-    if (-not ('OpenJade.Dds' -as [type])) {Add-Type -Path (Join-Path $PSScriptRoot '../src/OpenJade.Dds.cs')}
+    if (-not ('ReJade.Dds' -as [type])) {Add-Type -Path (Join-Path $PSScriptRoot '../src/ReJade.Dds.cs')}
     [void][IO.Directory]::CreateDirectory($root)
     [IO.File]::WriteAllBytes((Join-Path $root 'source.mft'),$bytes)
     $font.Glyphs | Export-Csv (Join-Path $root 'glyphs.csv') -NoTypeInformation -Encoding utf8NoBOM
 
     # Map raw atlas bytes to opaque grayscale RGBA pixels.
-    $image = [OpenJade.DdsImage]::new()
+    $image = [ReJade.DdsImage]::new()
     $image.Width = $font.Width
     $image.Height = $font.Height
     $image.Rgba = [byte[]]::new($font.Width * $font.Height * 4)
@@ -45,7 +45,7 @@ if($OutputDirectory){
         $image.Rgba[$offset + 2] = $v
         $image.Rgba[$offset + 3] = 255
     }
-    [OpenJade.Dds]::SavePng($image, (Join-Path $root 'atlas.png'), $false)
+    [ReJade.Dds]::SavePng($image, (Join-Path $root 'atlas.png'), $false)
     [pscustomobject]@{SchemaVersion=1;SourcePath=$resolved;SourceSHA256=$hash;SourceLength=$bytes.Length
         Name=$font.Name;SizeWord=$font.SizeWord;HeaderWord=$font.HeaderWord;UnknownByte83=$font.UnknownByte83
         UnknownTailHex=$font.UnknownTailHex;Width=$font.Width;Height=$font.Height;PixelOffset=5248;GlyphCount=224

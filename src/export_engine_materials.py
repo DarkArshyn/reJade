@@ -1,4 +1,4 @@
-"""Export verified fog/fixture passes from existing research exports to OJSCN003/004.
+"""Export verified fog/fixture passes from existing research exports to RJSCN003/004.
 
 Effective time is a chosen sample, not a captured original-game animation phase.
 Original inputs are read only. Lighting selectors 0/3 remain explicitly diagnostic.
@@ -194,7 +194,7 @@ def convert(source, camera, output, time=0., balcony_modulate2x=False, animate_u
         textures.append(dict(file=name,original_size=original,sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
     values=camera_values+[f for v in expanded for f in v]+[f for d in draws for f in d[4]]
     if not all(math.isfinite(x) for x in values): raise ValueError('Non-finite export')
-    blob=bytearray(b'OJSCN004' if animate_uv else b'OJSCN003');blob.extend(struct.pack('<4I13f',len(expanded),size,size,len(image_names),*camera_values))
+    blob=bytearray(b'RJSCN004' if animate_uv else b'RJSCN003');blob.extend(struct.pack('<4I13f',len(expanded),size,size,len(image_names),*camera_values))
     for v in expanded: blob.extend(struct.pack('<9f',*v))
     blob.extend(pixels);blob.extend(struct.pack('<I',len(draws)))
     for first,count,mode,write,params in draws: blob.extend(struct.pack('<4I8f',first,count,mode,write,*params))
@@ -207,7 +207,7 @@ def convert(source, camera, output, time=0., balcony_modulate2x=False, animate_u
     if palm_source is not None:
         from export_palm_controls import append_palms
         palm_counts = append_palms(blob, palm_source, expanded, draws, audit)
-        blob[:8] = b'OJSCN005'
+        blob[:8] = b'RJSCN005'
     if len(blob)>256*1024*1024: raise ValueError('Package too large')
     output.mkdir(parents=True,exist_ok=False)
     if palm_source is not None:
@@ -242,16 +242,16 @@ def convert(source, camera, output, time=0., balcony_modulate2x=False, animate_u
                     raise ValueError('Unsupported native glow mask')
                 record = next(r for r in records(native) if r['key'] == '0x30000D43')
                 alpha = native[record['offset'] + 12 + 27]
-                (output/'menu.glow').write_bytes(b'OJGLOW01' + struct.pack('<III', draw[0], draw[1], alpha))
+                (output/'menu.glow').write_bytes(b'RJGLOW01' + struct.pack('<III', draw[0], draw[1], alpha))
         for instance in (1, 2, 3, 4):
             control = export_rido2(palm_source, expanded, draws, audit, instance=instance)
             (output/f'menu.rido{instance}').write_bytes(control)
-    (output/'menu.ojscene').write_bytes(blob)
+    (output/'menu.rjscene').write_bytes(blob)
     manifest=dict(fixture_sidecar="menu.fixtures" if palm_source is not None else None, fog_sidecar="menu.fog" if palm_source is not None else None, fog_runtime_reserved_triangles=80 if palm_source is not None else 0, pollen_sidecar="menu.pollen" if palm_source is not None else None, pollen_runtime_reserved_triangles=40 if palm_source is not None else 0, flight_sidecar="menu.flight" if palm_source is not None else None, flight_runtime_triangles=66 if palm_source is not None else 0, bird_sidecar="menu.birds" if palm_source is not None else None, bird_runtime_reserved_triangles=30 if palm_source is not None else 0, splash_runtime_reserved_triangles=320 if palm_source is not None else 0, rain_sidecar="menu.rain" if palm_source is not None else None, rain_runtime_reserved_triangles=600 if palm_source is not None else 0, rain_runtime_extra_texture_layers=1 if palm_source is not None else 0, palm_vertices=palm_counts,version=5 if palm_source is not None else 4 if animate_uv else 3,animate_uv=animate_uv,source_sha256=report['source_sha256'],source_obj_sha256=hashlib.sha256((source/'scene.obj').read_bytes()).hexdigest(),
         source_report_sha256=hashlib.sha256((source/'scene.json').read_bytes()).hexdigest(),camera_sha256=hashlib.sha256(camera.read_bytes()).hexdigest(),
         balcony_modulate2x_diagnostic=balcony_modulate2x,package_sha256=hashlib.sha256(blob).hexdigest(),object_count=len(counts),objects=counts,geometry_triangles=sum(counts.values()),
         submitted_triangles=len(expanded)//3,texture_layers=len(image_names),textures=textures,draws=audit,effective_time=time,
-        limitations=['Initial phase is chosen, not captured; OJSCN004 advances dynamic UV rates with runtime elapsed seconds' if animate_uv else 'Fixed exported phase; no wall-clock animation',
+        limitations=['Initial phase is chosen, not captured; RJSCN004 advances dynamic UV rates with runtime elapsed seconds' if animate_uv else 'Fixed exported phase; no wall-clock animation',
                     'Runtime sorts transparent group centers per camera pose; native sorting and intersecting triangles remain unresolved',
                     'Mode 0/3 colors and sRGB/linear behavior remain diagnostic; faithful scene lighting is not established',
                     'Native base-level dimensions and pixels preserved in padded transport slots; native leaf/trunk mip chains supplied by sidecars when a frozen source is provided; other runtime mipmaps are generated diagnostics',
@@ -264,7 +264,7 @@ if __name__=='__main__':
     p.add_argument('source',type=Path);p.add_argument('camera',type=Path);p.add_argument('output',type=Path)
     p.add_argument('--time',type=float,default=0.,help='Effective animation time in seconds (fixed sample)')
     p.add_argument('--balcony-modulate2x',action='store_true',help='Diagnostic only: double mode-0 balcony modulation; not a verified lighting fix')
-    p.add_argument('--animate-uv',action='store_true',help='Export OJSCN004 dynamic UV rates; --time is the initial phase')
-    p.add_argument('--palm-source',type=Path,help='Frozen decoded menu for OJSCN005 vertex deformation')
+    p.add_argument('--animate-uv',action='store_true',help='Export RJSCN004 dynamic UV rates; --time is the initial phase')
+    p.add_argument('--palm-source',type=Path,help='Frozen decoded menu for RJSCN005 vertex deformation')
     p.add_argument('--masonry-fog', choices=['off','normal','inverted'], default='normal', help='Measured GOG balcony vertex fog; normal corresponds to InvertFogRange=0')
     a=p.parse_args();convert(a.source,a.camera,a.output,a.time,a.balcony_modulate2x,a.animate_uv,a.palm_source,a.masonry_fog)

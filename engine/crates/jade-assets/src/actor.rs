@@ -122,7 +122,9 @@ impl Track {
 }
 impl Actor {
     pub fn decode(data: &[u8], vertex_count: usize) -> io::Result<Self> {
-        if data.get(..8) != Some(b"OJACT001") || data.len() > 32 * 1024 * 1024 {
+        if !matches!(data.get(..8), Some(b"OJACT001") | Some(b"RJACT001"))
+            || data.len() > 32 * 1024 * 1024
+        {
             return Err(invalid("Invalid actor sidecar"));
         }
         let mut r = Reader { data, at: 8 };
@@ -471,7 +473,7 @@ impl Actor {
         world
     }
     pub fn load_placement(&mut self, data: &[u8], scene_vertices: usize) -> io::Result<()> {
-        if data.len() != 76 || &data[..8] != b"OJAPL001" {
+        if data.len() != 76 || !matches!(&data[..8], b"OJAPL001" | b"RJAPL001") {
             return Err(invalid("Invalid actor placement"));
         }
         let mut r = Reader { data, at: 8 };
@@ -520,7 +522,9 @@ impl Actor {
     }
     /// Optional source-mapped receiver origins; older packages use the actor root.
     pub fn load_light_origins(&mut self, data: &[u8]) -> io::Result<()> {
-        if data.get(..8) != Some(b"OJAORG01") || data.len() != 12 + 4 * self.vertices.len() {
+        if !matches!(data.get(..8), Some(b"OJAORG01") | Some(b"RJAORG01"))
+            || data.len() != 12 + 4 * self.vertices.len()
+        {
             return Err(invalid("Invalid actor light origins"));
         }
         let mut reader = Reader { data, at: 8 };
@@ -698,7 +702,7 @@ mod tests {
     #[test]
     #[ignore = "Requires source clips and private native palette samples"]
     fn source_idle_native_rotations_and_sheath() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_ACTOR_FIXTURE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_ACTOR_FIXTURE").unwrap());
         let bytes = std::fs::read(&path).unwrap();
         let count = u32::from_le_bytes(bytes[16..20].try_into().unwrap()) as usize;
         let mut actor = Actor::decode(&bytes, count).unwrap();
@@ -765,7 +769,7 @@ mod tests {
     #[test]
     fn placement_is_rigid_bounded_and_does_not_change_local_lighting_space() {
         let mut actor = Actor::decode(&fixture(), 1).unwrap();
-        let mut data = b"OJAPL001".to_vec();
+        let mut data = b"RJAPL001".to_vec();
         data.extend(4u32.to_le_bytes());
         for row in 0..4 {
             for col in 0..4 {
@@ -792,7 +796,7 @@ mod tests {
     #[test]
     #[ignore = "Requires the private grounded balcony scene"]
     fn source_grounded_balcony_upload() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_BALCONY_SCENE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_BALCONY_SCENE").unwrap());
         let scene = crate::Scene::load(&path).unwrap();
         let actor = scene.actor.as_ref().unwrap();
         let (offset, _) = actor.placement.unwrap();
@@ -837,7 +841,7 @@ mod tests {
     #[test]
     fn cached_sheath_preserves_replay_and_reload() {
         let mut actor = Actor::decode(&fixture(), 1).unwrap();
-        let mut data = b"OJSHT001".to_vec();
+        let mut data = b"RJSHT001".to_vec();
         data.extend(0u32.to_le_bytes());
         for value in [1f32, 0.5, 0.5, 0., 0., -10., 1., 0., 0.] {
             data.extend(value.to_le_bytes());
@@ -861,7 +865,7 @@ mod tests {
     #[test]
     #[ignore = "Requires the private actor sheath fixture"]
     fn source_cached_sheath_matches_replay() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_ACTOR_FIXTURE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_ACTOR_FIXTURE").unwrap());
         let data = std::fs::read(&path).unwrap();
         let count = u32::from_le_bytes(data[16..20].try_into().unwrap()) as usize;
         let mut actor = Actor::decode(&data, count).unwrap();
@@ -876,7 +880,7 @@ mod tests {
         }
     }
     fn lighting_fixture(active: u32) -> Vec<u8> {
-        let mut data = b"OJALIT01".to_vec();
+        let mut data = b"RJALIT01".to_vec();
         data.extend(1u32.to_le_bytes());
         let mut values = [0f32; 31];
         values[0] = 0.1;
@@ -928,7 +932,7 @@ mod tests {
     #[test]
     #[ignore = "Requires the private actor lighting fixture"]
     fn source_lighting_parity() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_ACTOR_FIXTURE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_ACTOR_FIXTURE").unwrap());
         let data = std::fs::read(&path).unwrap();
         let count = u32::from_le_bytes(data[16..20].try_into().unwrap()) as usize;
         let mut actor = Actor::decode(&data, count).unwrap();
@@ -939,7 +943,7 @@ mod tests {
             .load_lighting(&std::fs::read(path.with_extension("actorlight")).unwrap())
             .unwrap();
         let data = std::fs::read(path.with_extension("lightingposes")).unwrap();
-        assert_eq!(&data[..8], b"OJCLR001");
+        assert!(matches!(&data[..8], b"OJCLR001" | b"RJCLR001"));
         let mut r = Reader { data: &data, at: 8 };
         let frames = r.u32().unwrap();
         assert_eq!(r.u32().unwrap() as usize, count);
@@ -1042,7 +1046,7 @@ mod tests {
                 [0., 0., 0., 1.],
             ],
         ));
-        let mut bytes = b"OJAORG01".to_vec();
+        let mut bytes = b"RJAORG01".to_vec();
         for x in [2, u32::MAX, 1] {
             bytes.extend(x.to_le_bytes());
         }
@@ -1075,7 +1079,7 @@ mod tests {
     #[test]
     #[ignore = "Requires private menu package with source receiver origins"]
     fn source_receiver_origins_affect_only_mapped_colors() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_ORIGIN_SCENE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_ORIGIN_SCENE").unwrap());
         let mut scene = crate::Scene::load(&path).unwrap();
         let actor = scene.actor.as_mut().unwrap();
         let origins = actor.light_origins.take().unwrap();
@@ -1107,7 +1111,7 @@ mod tests {
     }
 
     fn fixture() -> Vec<u8> {
-        let mut b = b"OJACT001".to_vec();
+        let mut b = b"RJACT001".to_vec();
         for n in [2u32, 1, 1] {
             b.extend(n.to_le_bytes());
         }
@@ -1170,7 +1174,7 @@ mod tests {
     #[test]
     #[ignore = "Requires the local source-derived Prince sidecar and Python reference poses"]
     fn source_pose_parity() {
-        let path = std::path::PathBuf::from(std::env::var("OPENJADE_ACTOR_FIXTURE").unwrap());
+        let path = std::path::PathBuf::from(std::env::var("REJADE_ACTOR_FIXTURE").unwrap());
         let data = std::fs::read(path.with_extension("actor")).unwrap();
         let count = u32::from_le_bytes(data[16..20].try_into().unwrap()) as usize;
         let mut actor = Actor::decode(&data, count).unwrap();

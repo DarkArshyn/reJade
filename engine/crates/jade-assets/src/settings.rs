@@ -1,4 +1,4 @@
-//! OpenJade-owned live settings bridge; never writes original game settings.
+//! reJade-owned live settings bridge; never writes original game settings.
 use std::{
     io::{self, Read},
     path::Path,
@@ -14,7 +14,7 @@ impl GraphicsSettings {
             return None;
         }
         let mut lines = text.lines();
-        if lines.next()? != "OJSET001" {
+        if !matches!(lines.next()?, "OJSET001" | "RJSET001") {
             return None;
         }
         let preview = lines.next()?;
@@ -41,7 +41,7 @@ impl GraphicsSettings {
         Self::parse(&text).ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::InvalidData,
-                "Invalid OJSET001 graphics settings",
+                "Invalid reJade or legacy graphics settings",
             )
         })
     }
@@ -61,21 +61,22 @@ mod tests {
     use super::*;
     #[test]
     fn strict_settings() {
-        assert_eq!(
-            GraphicsSettings::parse("OJSET001\n42\n10\n"),
-            Some(GraphicsSettings {
-                preview: 42,
-                saved: 10
-            })
-        );
-        for s in [
-            "OJSET002\n0\n0",
-            "OJSET001\n101\n0",
-            "OJSET001\n-1\n0",
-            "OJSET001\n0\n0\nextra",
-            "OJSET001\n0",
-        ] {
-            assert!(GraphicsSettings::parse(s).is_none());
+        for header in ["OJSET001", "RJSET001"] {
+            assert_eq!(
+                GraphicsSettings::parse(&format!("{header}\n42\n10\n")),
+                Some(GraphicsSettings {
+                    preview: 42,
+                    saved: 10
+                })
+            );
+
+            for values in ["101\n0", "-1\n0", "+1\n0", "0\n0\nextra", "0"] {
+                assert!(GraphicsSettings::parse(&format!("{header}\n{values}")).is_none());
+            }
+        }
+
+        for header in ["OJSET002", "RJSET002", "UNKNOWN1"] {
+            assert!(GraphicsSettings::parse(&format!("{header}\n0\n0")).is_none());
         }
     }
     #[test]

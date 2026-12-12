@@ -36,7 +36,7 @@ retained without assuming a Unicode or Windows-1252 mapping.
 
 ## Usage
 
-Run from the repository root in Windows PowerShell 5.1:
+Run from the repository root using PowerShell 7.6 LTS:
 
 ```powershell
 .\tools\Read-MFT.ps1 -Path '.\reports\POPData-extracted\menu\fonts\atlantis mf regular 36.mft' -OutputDirectory '.\reports\font-36'

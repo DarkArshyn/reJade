@@ -14,7 +14,7 @@ param([Parameter(Mandatory)][string]$Path,[Parameter(Mandatory)][string]$OutputD
     [ValidateRange(1,67108864)][int]$MaxDecodedBytes=67108864)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.POPLzo.psm1')
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.POPLzo.psm1')
 $separator = [IO.Path]::DirectorySeparatorChar
 $root = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)))
 $game = [IO.Path]::GetFullPath((Join-Path (Split-Path $PSScriptRoot -Parent) 'game'))
@@ -32,7 +32,7 @@ try {
     if($stream.Length -gt 67108864){throw 'Stored input exceeds the 64 MiB limit.'}
     $bytes=$reader.ReadBytes([int]$stream.Length)
     if($bytes.Length -ne $stream.Length){throw 'Truncated source read.'}
-    $result=ConvertFrom-OpenJadePOPLzo -Bytes $bytes -MaxDecodedBytes $MaxDecodedBytes
+    $result=ConvertFrom-ReJadePOPLzo -Bytes $bytes -MaxDecodedBytes $MaxDecodedBytes
     # Validate completely before creating output; I/O failure may leave partial files.
     [void][IO.Directory]::CreateDirectory($root)
     foreach($file in @(@{Name='source.stored.bin';Bytes=$bytes;Hash=$result.SourceSHA256},

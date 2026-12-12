@@ -1,0 +1,216 @@
+# Validation inventory, 2026-12-12
+
+See [developer commands](../README-dev.md#testing-and-validation).
+Counts below describe the Windows pre-publication follow-up. Discovery, assertions and passes are distinct.
+
+Historical pass counts are recorded in the [migration log](observations/2026-12-12-rejade-migration.md).
+
+## Pre-publication follow-up
+
+Windows runs passed 222 Python tests and 94 Rust tests with 34 ignored.
+The Windows file-lock test and Unix dangling-link test are mutually
+exclusive. The latter was not run. Four valid isolated viewer smoke
+sessions presented 320 frames with zero reported validation errors.
+Invalid selected current and legacy files failed startup as expected.
+Smoke suppresses saves. Disk replacement and preference round trips
+are tested separately. Both UI stages were rebuilt with explicit assets
+and the entire native UI file matched the reference, including its header.
+
+Keep generated sidecars private. The .step and .blend patterns also
+match unrelated files. Prefer constructing synthetic fixtures in tests.
+If a reviewed synthetic file must be tracked, use a narrow path exception
+after provenance review rather than weakening the global exclusions.
+
+## Default and optional suites
+
+* Keep 64 `tests/test_*.py` modules, 222 test methods and 222 discovered
+  cases. No game inputs or live GPU expected. Use Python with NumPy,
+  Pillow and Tk imports available. Camera and balcony parsers exercise
+  bounded evidence, menu tests cover state, projection, effects and
+  exports, Prince tests isolate animation, resources and grounding.
+  Keep malformed data and rejected hypotheses as regression cases.
+* Keep 11 tests/Test-*.ps1 suites under PowerShell 7.6 with managed
+  decoders. Historical synthetic / inclusive original check totals:
+  BF 68/150, BIG 33/38, compression 25/34, extraction 37/42,
+  DDS 36/101, MFT 34/59, text preview 14/39, MGM 54/73, links
+  30/44, POP-LZO 44/46, DAT 23/26. Thus 398 public checks or 652
+  with private resources. Preserve archive boundaries separately from
+  decompression. Compare-DDSReference.py adds a Pillow oracle.
+  tests/reference/Build-LzoReference.ps1 and oracle.c need separate
+  native tools and miniLZO for optional differential coverage.
+* Keep 128 Rust tests compiled across 24 files on Windows, 94 default candidates,
+  34 private. Default tests exercise CPU logic including renderer math,
+  window policy, parsing and state. A workspace build needs its shader
+  toolchain. Live Vulkan validation is separate. Windows is the migration
+  baseline. Recheck Linux and macOS before claiming post-rename parity.
+
+| engine/ path | Test attributes | Ignored |
+|---|---:|---:|
+| apps/jade-viewer/src/direction_input.rs | 1 | 0 |
+| apps/jade-viewer/src/main.rs | 8 | 0 |
+| crates/jade-assets/src/actor.rs | 18 | 6 |
+| crates/jade-assets/src/actor/sheath.rs | 1 | 0 |
+| crates/jade-assets/src/actor/step.rs | 5 | 3 |
+| crates/jade-assets/src/actor/step/blend.rs | 7 | 6 |
+| crates/jade-assets/src/actor/step/release.rs | 2 | 2 |
+| crates/jade-assets/src/actor/step/turn.rs | 9 | 7 |
+| crates/jade-assets/src/actor/tsot_idle.rs | 2 | 0 |
+| crates/jade-assets/src/curtain_field.rs | 1 | 0 |
+| crates/jade-assets/src/fixtures.rs | 5 | 2 |
+| crates/jade-assets/src/flight.rs | 4 | 2 |
+| crates/jade-assets/src/lib.rs | 15 | 0 |
+| crates/jade-assets/src/native_mips.rs | 3 | 0 |
+| crates/jade-assets/src/native_ui.rs | 12 | 0 |
+| crates/jade-assets/src/palms.rs | 2 | 0 |
+| crates/jade-assets/src/rain.rs | 14 | 6 |
+| crates/jade-assets/src/reflection.rs | 1 | 0 |
+| crates/jade-assets/src/settings.rs | 3 | 0 |
+| crates/jade-assets/src/ui.rs | 4 | 0 |
+| crates/jade-render-vulkan/src/draw_order.rs | 6 | 0 |
+| crates/jade-render-vulkan/src/frame_timing.rs | 1 | 0 |
+| crates/jade-render-vulkan/src/uv_motion.rs | 2 | 0 |
+| crates/jade-render-vulkan/src/window.rs | 2 | 0 |
+
+## Explicit Python integration scripts
+
+34 files, outside unittest discovery. Prefix each name with
+`tests/integration_` and append .py. Inputs below are argument names,
+not guaranteed complete commands. Inspect each entry point for defaults
+and outputs. Keep src importable. Use private data and fresh directories,
+including writable copies for pose writers. These are not clean-clone
+checks. CPU image comparisons need no live GPU even when the evidence
+came from one. Tk needs a display. Vulkan runs need a viewer, driver,
+validation support and usually Windows paths. Verify portability separately.
+
+| Subject | Inputs and options | Runtime | Recommendation |
+|---|---|---|---|
+| actor_head_texture | source capture baseline | CPU | Research-only |
+| actor_head_vulkan | scene reference output --viewer | Vulkan | Parameterize |
+| actor_light_terms | captures | CPU | Research-only |
+| ambient_shader | capture scene | CPU | Research-only |
+| camera02_generated_light | capture output | CPU | Research-only |
+| cursor_fog | captures menu textures | CPU | Research-only |
+| effects_style | report | Tk CPU | Parameterize |
+| fog_cursor_lifecycle | captures menu scene mgm | CPU | Research-only |
+| gamma_bridge | fixed OJ paths | Tk Vulkan | Parameterize |
+| generated_light_pixels | source poses output --viewer --profile | Vulkan | Keep |
+| hangfire_modifiers | capture menu | CPU | Research-only |
+| light_contributions | captures sources | CPU | Research-only |
+| light_receivers | captures sources --previous | CPU | Research-only |
+| menu_additive | scene output | Vulkan | Parameterize |
+| menu_blur | scene output --viewer | Vulkan | Parameterize |
+| menu_fauna | capture_root | CPU | Research-only |
+| menu_vegetation | scene capture_directory | CPU | Research-only |
+| menu_widgets | report | Tk CPU | Parameterize |
+| prince_animation | capture package output --sources | CPU | Research-only |
+| prince_attachments | capture output --sources | CPU | Research-only |
+| prince_balcony | menu actor merged source capture | CPU | Research-only |
+| prince_balcony_poses | scene output --viewer | Vulkan | Parameterize |
+| prince_lighting | package --sources | CPU | Keep |
+| prince_resources | capture --sources --output | CPU | Research-only |
+| prince_scene_lights | source capture output | CPU | Research-only |
+| prince_sheath | capture output --sources | CPU | Research-only |
+| prince_vulkan | scene output --viewer --seconds | Vulkan | Parameterize |
+| rain_appearance | directory | CPU | Research-only |
+| rain_vulkan | scene output --viewer --effect | Vulkan | Parameterize |
+| receiver_origins | capture manifest output | CPU | Research-only |
+| splash_appearance | directory | CPU | Research-only |
+| sword_material_slots | capture manifest | CPU | Research-only |
+| sword_mips | capture manifest | CPU | Research-only |
+| sword_reflection | capture manifest --camera | CPU | Research-only |
+
+Parameterize executable/report locations before automation. Keep separate
+widget focus and styling assertions. Gamma bridge lines 12–16 target
+historical effects, texture and UI reports. Preserve initial UI coverage
+because the native menu rejects `--settings`. Research-only rows depend on
+bounded captures. Consolidate common capture and pixel loaders while
+retaining each distinct comparison. Keep `check_native_ui_resources.py`
+for v3 pixels and add a separate v4 cursor test. Replace reliance on
+assert-only success under optimized Python with explicit failure reporting
+before treating scripts as unattended gates. No retirement proposed.
+
+## Ignored Rust matrix
+
+Every row belongs to jade-assets. From engine/ set each listed variable
+to an absolute private path, then substitute the full first column in
+`cargo test -p jade-assets --lib MODULE::tests::NAME -- --ignored --exact`.
+Require one selected test. The names point to the source under
+`crates/jade-assets/src` (module segments become directories). Ignore
+reasons are missing private inputs, not GPU requirements. No live game
+or GPU is needed to compare archived bytes.
+
+* **Package** — Keep. Candidate for generated/tsot alone with the
+  indicated scene or actor. Grounding also uses a native Z constant
+  already in the test. Validate each before enabling.
+* **Mixed** — Parameterize. Use the generated scene or actor plus independent
+  GOG evidence. **Native** — Research-only. Requires independent evidence
+  alone. Neither class can regenerate the oracle from the viewer.
+* **Python** — Parameterize. Use a matching isolated export and its
+  [Python comparison files](formats/actor-diagnostic-sidecars.md#comparison-files-outside-runtime).
+  The merged lighting may differ. The final package alone is insufficient.
+* SCENE variables take menu.rjscene and its complete same-stem set
+  (placement, origins, effects and movement as relevant). ACTOR_FIXTURE
+  takes menu.actor or isolated prince.actor. See the [preparation map](resource-preparation.md).
+  Package production still requires private inputs. These are static
+  suitability assessments. Missing or unmatched captures block replay.
+* S = prince-compare-stages.bin (512-byte rows), D = turn-decisions.tsv,
+  T = prince-compare-select.txt. V = directory of prefixed .vb files
+  with .particles (48-byte rows) and .descriptor (0x164 bytes) siblings.
+  Multi-file capture variables take directories. Single stage S for rapid
+  cadence is also directory-relative. Keep original clocks and order.
+
+| Exact module and function | Environment | Additional files or format | Class |
+|---|---|---|---|
+| `actor::tests::source_idle_native_rotations_and_sheath` | `REJADE_ACTOR_FIXTURE` | idle + sheath + idleposes | Mixed |
+| `actor::tests::source_grounded_balcony_upload` | `REJADE_BALCONY_SCENE` | scene family | Package |
+| `actor::tests::source_cached_sheath_matches_replay` | `REJADE_ACTOR_FIXTURE` | sheath | Package |
+| `actor::tests::source_lighting_parity` | `REJADE_ACTOR_FIXTURE` | sheath + actorlight + lightingposes | Python |
+| `actor::tests::source_receiver_origins_affect_only_mapped_colors` | `REJADE_ORIGIN_SCENE` | scene family | Package |
+| `actor::tests::source_pose_parity` | `REJADE_ACTOR_FIXTURE` | poses + matching optional sheath | Python |
+| `actor::step::tests::original_continuous_walk_stop_restart_and_frame_rates` | `REJADE_WALK_SCENE` | scene family | Package |
+| `actor::step::tests::original_step_pause_terminal_and_reset` | `REJADE_STEP_SCENE` | scene family | Package |
+| `actor::step::tests::original_eight_directions_equal_distance_and_no_turn_jump` | `REJADE_STEP_SCENE` | scene family | Package |
+| `actor::step::blend::tests::original_pose_continuity_interruption_phase_and_timebase` | `REJADE_BLEND_SCENE` | scene family | Package |
+| `actor::step::blend::tests::native_action16_weight_and_displacement` | `REJADE_ROOT_CAPTURE` | stage file, 512 B | Native |
+| `actor::step::blend::tests::rapid_transition_retains_pose_and_accumulated_position` | `REJADE_TURN_SCENE` | scene family | Package |
+| `actor::step::blend::tests::original_gpu_pelvis_removes_actor_trajectory` | `REJADE_TURN_SCENE` `REJADE_BODY_REFERENCE` | GPU body file, 72 B rows | Mixed |
+| `actor::step::blend::tests::running_loop_has_no_body_reset_or_double_translation` | `REJADE_TURN_SCENE` | scene family | Package |
+| `actor::step::blend::tests::release_inside_continuation_does_not_restart_running` | `REJADE_TURN_SCENE` | scene family | Package |
+| `actor::step::release::tests::original_rates_and_exit_frames` | `REJADE_RELEASE_CAPTURE` | inputs.tsv, controller.bin (32 B), S | Native |
+| `actor::step::release::tests::original_release_pose_and_presentation_independence` | `REJADE_RELEASE_SCENE` | scene family | Package |
+| `actor::step::turn::tests::native_stationary_decisions_and_root_rotation` | `REJADE_TURN_CAPTURE` `REJADE_TURN_SCENE` | D + S | Mixed |
+| `actor::step::turn::tests::original_turn_stop_and_continue_without_position_reset` | `REJADE_TURN_SCENE` | scene family | Package |
+| `actor::step::turn::tests::original_moving_selection_and_root` | `REJADE_MOVING_TURN_CAPTURE` `REJADE_TURN_SCENE` | D + S + T | Mixed |
+| `actor::step::turn::tests::moving_turn_continuity_and_presentation_clock` | `REJADE_TURN_SCENE` | scene family | Package |
+| `actor::step::turn::tests::captured_rapid_selection_and_rotation` | `REJADE_RAPID_CAPTURE` `REJADE_TURN_SCENE` | D + S + T | Mixed |
+| `actor::step::turn::tests::rapid_interrupts_bridge_and_resumes_without_release` | `REJADE_TURN_SCENE` | scene family | Package |
+| `actor::step::turn::tests::original_flat_run_cadence` | `REJADE_RAPID_CAPTURE` | S | Native |
+| `fixtures::tests::native_fixture_chain` | `REJADE_FIXTURE_SCENE` `REJADE_FIXTURE_CAPTURE` | 800 B event pairs + fixture-native-mesh.bin beside scene | Mixed |
+| `fixtures::tests::native_fixture_clock` | `REJADE_FIXTURE_CLOCK` | 36 B event file | Native |
+| `flight::tests::gog_turns` | `REJADE_FLIGHT_SCENE` `REJADE_FLIGHT_CAPTURES` | flight-paths-all.bin (76 B rows) | Mixed |
+| `flight::tests::gog_wings` | `REJADE_FLIGHT_SCENE` `REJADE_FLIGHT_CAPTURES` | flight-study-all.bin (2452 B rows) | Mixed |
+| `rain::tests::native_captured_vertices` | `REJADE_RAIN_CAPTURES` | V rain-v- | Native |
+| `rain::tests::native_splash_corners` | `REJADE_SPLASH_CAPTURES` `REJADE_SPLASH_SCENE` | V splash-draw- | Mixed |
+| `rain::tests::native_bird_corners` | `REJADE_BIRD_SCENE` `REJADE_BIRD_CAPTURES` | V birds-track- | Mixed |
+| `rain::tests::native_pollen_draws` | `REJADE_POLLEN_SCENE` `REJADE_POLLEN_CAPTURES` | V pollen-native- | Mixed |
+| `rain::tests::native_pollen_birth_and_motion` | `REJADE_POLLEN_SCENE` `REJADE_POLLEN_CAPTURES` | pollen-native-rng.bin + pollen-native-states.bin | Mixed |
+| `rain::tests::native_fog_draws` | `REJADE_FOG_SCENE` `REJADE_FOG_CAPTURES` | V fog-life- | Mixed |
+
+## Other evidence
+
+Keep the three jade-assets examples (actor_continuity, actor_timing,
+generated_light_parity) separate from pass counts. Record build profile,
+hardware, frame counts and presentation waits for performance work.
+Viewer smoke and interactive profile, resize and visual comparisons need
+their own validation logs. tools/Show-MenuPrototype.ps1 and
+Show-MenuSimulation.ps1 are manual previews. Treat `src/probe_*`, `inspect_*`,
+`audit_*` and comparison scripts as research evidence until each has a
+stable oracle. `tools/Invoke-NativeCameraAnalysis.ps1:52` invokes
+`ReJadeCameraEntryPoints.java` on a snapshot. All 18 Java scripts are
+research tools, not 18 passing tests. The recorded environment used Ghidra 12.1.4 and JDK 21.
+
+Prefer suite labels and a fixture manifest over moving files. Consolidate
+temporary directory handling and common launchers first. Check discovery
+names and counts, preserve original thresholds and retain both synthetic
+and independent negative controls. A visual smoke test cannot replace
+a numerical comparison, nor can a Python exporter round trip establish native parity.

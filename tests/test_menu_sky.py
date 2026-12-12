@@ -55,7 +55,7 @@ class SkyTests(unittest.TestCase):
             self.assertEqual([d['parameters'][5] for d in draws],[2,1,1])
             self.assertEqual([d['parameters'][6] for d in draws],[0,.5,0])
             self.assertAlmostEqual(draws[2]['parameters'][4],128/255)
-            blob=(p/'out/menu.ojscene').read_bytes()
+            blob=(p/'out/menu.rjscene').read_bytes()
             self.assertAlmostEqual(struct.unpack_from('<f',blob,76+6*36+20)[0],172/255)
 
 

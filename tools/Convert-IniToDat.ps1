@@ -17,5 +17,5 @@
 param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Output)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.TextDat.psm1') -Force
-Convert-OpenJadeTextDat @PSBoundParameters
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.TextDat.psm1') -Force
+Convert-ReJadeTextDat @PSBoundParameters

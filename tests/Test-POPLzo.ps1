@@ -12,8 +12,8 @@ param([string]$ReferenceDll,[string]$GameArchive)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
-Import-Module (Join-Path $project 'src/OpenJade.POPLzo.psm1') -Force
-Import-Module (Join-Path $project 'src/OpenJade.BIGCompression.psm1')
+Import-Module (Join-Path $project 'src/ReJade.POPLzo.psm1') -Force
+Import-Module (Join-Path $project 'src/ReJade.BIGCompression.psm1')
 $run=Join-Path $project ('reports/lzo-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($run)
 $checks=New-Object 'System.Collections.Generic.List[string]'
@@ -34,7 +34,7 @@ public static class LzoOracle {
 '@).Replace('DLLPATH',$dll)
 }
 function CheckVector([byte[]]$Encoded,[byte[]]$Expected,[string]$Name){
-    $actual=[OpenJade.Lzo1x]::Decode($Encoded,$Expected.Length)
+    $actual=[ReJade.Lzo1x]::Decode($Encoded,$Expected.Length)
     Assert ((Hash $actual) -ceq (Hash $Expected)) $Name
     if($ReferenceDll){
         $reference=New-Object byte[] $Expected.Length
@@ -68,30 +68,30 @@ foreach($distance in @(16385,49151)){
     $packed=[byte[]]($prefix.ToArray()+$data+$instruction+@(17,0,0))
     CheckVector $packed ([byte[]]($data+$data[5..7])) "Long-distance match: $distance"
 }
-foreach($size in @(0,63,65,131073,-1)){Refuses {[OpenJade.Lzo1x]::Decode($encoded,$size)} "Wrong or excessive output size: $size"}
+foreach($size in @(0,63,65,131073,-1)){Refuses {[ReJade.Lzo1x]::Decode($encoded,$size)} "Wrong or excessive output size: $size"}
 for($n=0;$n -lt $encoded.Length;$n++){
     $cut=New-Object byte[] $n;[Array]::Copy($encoded,$cut,$n)
-    Refuses {[OpenJade.Lzo1x]::Decode($cut,64)} "Truncated stream at byte $n"
+    Refuses {[ReJade.Lzo1x]::Decode($cut,64)} "Truncated stream at byte $n"
 }
-Refuses {[OpenJade.Lzo1x]::Decode([byte[]]($encoded+@(0)),64)} 'Bytes after end marker rejected'
-Refuses {[OpenJade.Lzo1x]::Decode([byte[]](64,255,17,0,0),3)} 'Invalid back-reference rejected'
-Refuses {[OpenJade.Lzo1x]::Decode([byte[]](18,65,18,0,0),1)} 'Noncanonical end marker rejected'
+Refuses {[ReJade.Lzo1x]::Decode([byte[]]($encoded+@(0)),64)} 'Bytes after end marker rejected'
+Refuses {[ReJade.Lzo1x]::Decode([byte[]](64,255,17,0,0),3)} 'Invalid back-reference rejected'
+Refuses {[ReJade.Lzo1x]::Decode([byte[]](18,65,18,0,0),1)} 'Noncanonical end marker rejected'
 $wrapped=New-Object byte[] (8+$encoded.Length+3)
 Put $wrapped 0 64;Put $wrapped 4 $encoded.Length;$encoded.CopyTo($wrapped,8)
 $wrapped[$wrapped.Length-1]=42
-$decoded=ConvertFrom-OpenJadePOPLzo $wrapped
+$decoded=ConvertFrom-ReJadePOPLzo $wrapped
 Assert ((Hash $decoded.Bytes) -ceq (Hash $expected)) 'POP compressed envelope decoded'
 Assert ($decoded.TrailingBytes.Length -eq 3 -and $decoded.TrailingBytes[2] -eq 42) 'Nonzero trailing bytes preserved'
-Refuses {ConvertFrom-OpenJadePOPLzo $wrapped -MaxDecodedBytes 63} 'Envelope output limit enforced'
+Refuses {ConvertFrom-ReJadePOPLzo $wrapped -MaxDecodedBytes 63} 'Envelope output limit enforced'
 $raw=New-Object byte[] 28;Put $raw 0 20;Put $raw 4 20
 ([byte[]](8,0,0,0,153,192,255,238)).CopyTo($raw,8)
-$rawResult=ConvertFrom-OpenJadePOPLzo $raw
+$rawResult=ConvertFrom-ReJadePOPLzo $raw
 Assert ($rawResult.Bytes.Length -eq 20 -and $rawResult.Blocks[0].Method -eq 'Verbatim') 'Equal-size block copied verbatim'
 $multiple=New-Object byte[] (8+131072+8+20)
 Put $multiple 0 131072;Put $multiple 4 131072
 ([byte[]](8,0,0,0,153,192,255,238)).CopyTo($multiple,8)
 Put $multiple 131080 20;Put $multiple 131084 20
-$multiResult=ConvertFrom-OpenJadePOPLzo $multiple
+$multiResult=ConvertFrom-ReJadePOPLzo $multiple
 Assert ($multiResult.Blocks.Count -eq 2 -and $multiResult.Bytes.Length -eq 131092 -and $multiResult.TrailingBytes.Length -eq 0) 'Full then short verbatim blocks'
 $fixture=Join-Path $run 'synthetic.stored.bin';[IO.File]::WriteAllBytes($fixture,$wrapped)
 $before=Hash $wrapped;$out=Join-Path $run 'expanded'
@@ -127,13 +127,13 @@ $real=New-Object 'System.Collections.Generic.List[object]'
 $gameBlocks=0;$compressedBlocks=0;$verbatimBlocks=0;$archiveHash=$null
 if($GameArchive){
     $archiveHash=(Get-FileHash -LiteralPath $GameArchive).Hash
-    $index=Get-OpenJadeBIGCompression $GameArchive
+    $index=Get-ReJadeBIGCompression $GameArchive
     $stream=[IO.File]::OpenRead((Resolve-Path -LiteralPath $GameArchive).ProviderPath)
     $reader=New-Object IO.BinaryReader($stream)
     try {
         foreach($entry in @($index.Entries | Where-Object Status -eq BoundedCandidate)){
             $stream.Position=$entry.PayloadOffset;$stored=$reader.ReadBytes([int]$entry.StoredLength)
-            $result=ConvertFrom-OpenJadePOPLzo $stored
+            $result=ConvertFrom-ReJadePOPLzo $stored
             foreach($block in $result.Blocks){
                 $gameBlocks++
                 if($block.Method -eq 'Verbatim'){$verbatimBlocks++;continue}

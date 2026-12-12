@@ -10,14 +10,14 @@ param([string]$GameArchive)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
-Import-Module (Join-Path $project 'src/OpenJade.BIGCompression.psm1') -Force
+Import-Module (Join-Path $project 'src/ReJade.BIGCompression.psm1') -Force
 $run=Join-Path $project ('reports/big-compression-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($run)
 $checks=New-Object 'System.Collections.Generic.List[string]'
 function Assert([bool]$Condition,[string]$Name){if(-not $Condition){throw "FAIL: $Name"};$checks.Add($Name)}
 function Refuses([scriptblock]$Action,[string]$Name){$failed=$false;try{& $Action | Out-Null}catch{$failed=$true};Assert $failed $Name}
 function Put([byte[]]$Bytes,[int]$Offset,[uint32]$Value){[BitConverter]::GetBytes($Value).CopyTo($Bytes,$Offset)}
-function Probe([byte[]]$Bytes){$s=New-Object IO.MemoryStream(,$Bytes);try{Get-OpenJadeBlockEnvelope $s 0 $Bytes.Length}finally{$s.Dispose()}}
+function Probe([byte[]]$Bytes){$s=New-Object IO.MemoryStream(,$Bytes);try{Get-ReJadeBlockEnvelope $s 0 $Bytes.Length}finally{$s.Dispose()}}
 function Fixture([int]$Marker=13){$b=New-Object byte[] 36;Put $b 0 64;Put $b 4 20;([byte[]](153,192,255,238)).CopyTo($b,$Marker);return ,$b}
 $b=Fixture
 $p=Probe $b
@@ -48,11 +48,11 @@ foreach($change in @(@{O=0;V=0},@{O=0;V=131073},@{O=4;V=0},@{O=4;V=1000},@{O=4;V
 foreach($b in @((New-Object byte[] 0),(New-Object byte[] 7),(New-Object byte[] 40))){$p=Probe $b;Assert ($p.Status -eq 'NoRecognizedEnvelope') 'Unknown payload stays unknown'}
 $b=Fixture;$outer=New-Object byte[] 50;$b.CopyTo($outer,5);$s=New-Object IO.MemoryStream(,$outer)
 try {
-    $p=Get-OpenJadeBlockEnvelope $s 5 36
+    $p=Get-ReJadeBlockEnvelope $s 5 36
     Assert ($p.Status -eq 'BoundedCandidate' -and $p.Blocks[0].DataOffset -eq 8) 'Nonzero source offset keeps relative block offsets'
-    Refuses {Get-OpenJadeBlockEnvelope $s -1 1} 'Negative source offset rejected'
-    Refuses {Get-OpenJadeBlockEnvelope $s 1 50} 'Range outside source rejected'
-    Refuses {Get-OpenJadeBlockEnvelope $s 1 -1} 'Negative source length rejected'
+    Refuses {Get-ReJadeBlockEnvelope $s -1 1} 'Negative source offset rejected'
+    Refuses {Get-ReJadeBlockEnvelope $s 1 50} 'Range outside source rejected'
+    Refuses {Get-ReJadeBlockEnvelope $s 1 -1} 'Negative source length rejected'
 }finally{$s.Dispose()}
 $real=$null
 if($GameArchive){

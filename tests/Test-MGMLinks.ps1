@@ -12,7 +12,7 @@ param([string]$MenuDirectory)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
-Import-Module (Join-Path $project 'src/OpenJade.MGMLinks.psm1')
+Import-Module (Join-Path $project 'src/ReJade.MGMLinks.psm1')
 $run=Join-Path $project ('reports/mgm-links-'+[guid]::NewGuid().ToString('N'))
 $assets=Join-Path $run 'assets'
 [void][IO.Directory]::CreateDirectory((Join-Path $assets 'texture'))
@@ -30,7 +30,7 @@ function Assert-Throws([scriptblock]$Action,[string]$Name) {
 function Analyze([string]$Text) {
     $path=Join-Path $run ([guid]::NewGuid().ToString('N')+'.mgm')
     [IO.File]::WriteAllText($path,$Text,[Text.Encoding]::ASCII)
-    Get-OpenJadeMGMLinks -Path $path -AssetRoot $assets
+    Get-ReJadeMGMLinks -Path $path -AssetRoot $assets
 }
 $material='<MATERIAL><NAME>Glow</NAME><STAGE><FILE>\Texture\A.dds</FILE></STAGE></MATERIAL>'
 $font='<FONTS><Pixmap><NAME>Demo</NAME></Pixmap></FONTS>'
@@ -72,19 +72,19 @@ $ambiguousFont=Analyze ('<ROOT>'+$font+$font+$text+'</ROOT>')
 Assert (@($ambiguousFont.Links | Where-Object Status -eq AmbiguousDefinition).Count -eq 1) 'Duplicate font declarations are ambiguous'
 $noName=Analyze '<ROOT><IMAGE><MATERIAL>Absent</MATERIAL></IMAGE><FONTS><Pixmap><NAME>../escape</NAME></Pixmap></FONTS></ROOT>'
 Assert (@($noName.Links | Where-Object Status -eq UnsafePath).Count -eq 1) 'Font path separators rejected'
-$module=Get-Module OpenJade.MGMLinks
+$module=Get-Module ReJade.MGMLinks
 $collision=& $module { Get-MGMFileMatch -Value 'Texture/a.dds' -Files @([pscustomobject]@{RelativePath='texture/a.dds'},[pscustomobject]@{RelativePath='Texture/A.dds'}) }
 Assert ($collision.Status -eq 'AmbiguousFile' -and $collision.Candidates.Count -eq 2) 'Case-colliding file inventory does not choose arbitrarily'
 $output=Join-Path $run 'report'
-Export-OpenJadeMGMLinks -Analysis $a -OutputDirectory $output | Out-Null
+Export-ReJadeMGMLinks -Analysis $a -OutputDirectory $output | Out-Null
 $rows=@(Import-Csv (Join-Path $output 'elements.csv'))
 Assert ($rows.Count -eq 2 -and $rows[0].ElementName -eq 'Logo') 'Element CSV round trip'
 Assert ([IO.File]::ReadAllText((Join-Path $output 'references.txt')).Contains('FontFileCandidate')) 'Readable report labels candidates'
-Assert-Throws { Export-OpenJadeMGMLinks -Analysis $a -OutputDirectory $output } 'Existing output refused'
-Assert-Throws { Export-OpenJadeMGMLinks -Analysis $a -OutputDirectory (Join-Path $project 'game/forbidden') } 'Game report output refused'
+Assert-Throws { Export-ReJadeMGMLinks -Analysis $a -OutputDirectory $output } 'Existing output refused'
+Assert-Throws { Export-ReJadeMGMLinks -Analysis $a -OutputDirectory (Join-Path $project 'game/forbidden') } 'Game report output refused'
 $empty=Analyze ''
 $emptyOutput=Join-Path $run 'empty'
-Export-OpenJadeMGMLinks -Analysis $empty -OutputDirectory $emptyOutput | Out-Null
+Export-ReJadeMGMLinks -Analysis $empty -OutputDirectory $emptyOutput | Out-Null
 Assert ($empty.Links.Count -eq 0 -and [IO.File]::ReadAllText((Join-Path $emptyOutput 'links.csv')).StartsWith('"LinkId"')) 'Empty document has valid empty report'
 $command=& (Join-Path $project 'tools/Resolve-MGMResources.ps1') -Path $a.Document.Path -AssetRoot $assets -OutputDirectory (Join-Path $run 'command')
 Assert ($command.Summary.ResolvedNames -eq 2) 'User command works'
@@ -95,12 +95,12 @@ if ($MenuDirectory) {
     $hashes=@{}
     foreach ($file in Get-ChildItem -LiteralPath $MenuDirectory -Recurse -File) { $hashes[$file.FullName]=(Get-FileHash -LiteralPath $file.FullName).Hash }
     foreach ($file in $files) {
-        $real=Get-OpenJadeMGMLinks -Path $file.FullName -AssetRoot $MenuDirectory
+        $real=Get-ReJadeMGMLinks -Path $file.FullName -AssetRoot $MenuDirectory
         Assert ($real.Summary.StructuralDiagnostics -eq 0) "Real structure is clean: $($file.Name)"
         Assert ($real.Summary.AttentionCount -eq 0) "Real references have matches: $($file.Name)"
         Assert (@($real.Links | Where-Object { $_.Kind -eq 'TextureFile' -and $_.Status -notin @('FileFound','CaseInsensitiveFileMatch') }).Count -eq 0) "Real textures exist: $($file.Name)"
         Assert (@($real.Links | Where-Object { $_.Kind -eq 'FontFile' -and $_.Status -ne 'FontFileCandidate' }).Count -eq 0) "Real font candidates exist: $($file.Name)"
-        Export-OpenJadeMGMLinks -Analysis $real -OutputDirectory (Join-Path $run $file.BaseName) | Out-Null
+        Export-ReJadeMGMLinks -Analysis $real -OutputDirectory (Join-Path $run $file.BaseName) | Out-Null
         $realResults+=$real.Summary
     }
     $unchanged=$true

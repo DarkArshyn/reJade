@@ -16,7 +16,7 @@ def export(actor, output, sources, action=16):
     if output.exists():
         raise ValueError("Output already exists")
     data = actor.read_bytes()
-    if data[:8] != b"OJACT001":
+    if data[:8] not in (b"OJACT001", b"RJACT001"):
         raise ValueError("Unsupported actor")
     nb, nt, nv, rate, duration = struct.unpack_from("<3I2f", data, 8)
     resources = Resources(sources)
@@ -63,7 +63,7 @@ def export(actor, output, sources, action=16):
     duration = max(t["duration_ticks"] for t in tracks)
     if (rate, duration) != {1:(5,20),3:(15,38),4:(15,10),7:(15,2),8:(15,5),10:(15,5),11:(15,2),12:(15,6),13:(15,9),14:(15,3),16:(12,6),17:(15,11)}[action]:
         raise ValueError("Unexpected source timing")
-    result = bytearray(b"OJACT001")+struct.pack("<3I2f", nb+1,len(tracks),nv,rate,float(duration))
+    result = bytearray(b"RJACT001")+struct.pack("<3I2f", nb+1,len(tracks),nv,rate,float(duration))
     for parent,(matrix,_,_) in zip(skeleton.parents,skeleton.nodes):
         result += struct.pack("<i16f",nb if parent < 0 else parent,*matrix.ravel())
     result += struct.pack("<i16f",-1,*np.eye(4).ravel())

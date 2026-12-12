@@ -24,7 +24,7 @@ class SceneBridgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); source,camera=self.fixture(root)
             convert(source,camera,root/'out')
-            data=(root/'out/menu.ojscene').read_bytes()
+            data=(root/'out/menu.rjscene').read_bytes()
             camera_values=struct.unpack_from('<13f',data,24)
             self.assertEqual(camera_values,(10,20,30,-1,0,0,0,0,1,0,-1,0,60))
             vertex=struct.unpack_from('<9f',data,76)
@@ -35,9 +35,9 @@ class SceneBridgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); source,camera=self.fixture(root)
             convert(source,camera,root/'out')
-            original=(root/'out/menu.ojscene').read_bytes()
+            original=(root/'out/menu.rjscene').read_bytes()
             with self.assertRaises(FileExistsError): convert(source,camera,root/'out')
-            self.assertEqual(original,(root/'out/menu.ojscene').read_bytes())
+            self.assertEqual(original,(root/'out/menu.rjscene').read_bytes())
             doc=json.loads(camera.read_text());doc['source_sha256']='different';camera.write_text(json.dumps(doc))
             with self.assertRaises(ValueError): convert(source,camera,root/'other')
             self.assertFalse((root/'other').exists())

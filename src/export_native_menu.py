@@ -9,12 +9,12 @@ from simulation_screens import Screens
 from menu_scene import Font
 
 
-def export(report, legacy, output, fonts):
-    screens = Screens(report)
+def export(report, legacy, output, fonts, *, asset_root=None):
+    screens = Screens(report, asset_root=asset_root)
     # Reuse the already validated Camera02 samples, not the baked menu images.
     data = legacy.read_bytes()
-    if data[:8] != b'OJUI0001' or data[-28136:-28132] != struct.pack('<I', 541):
-        raise ValueError('Expected an OJUI0001 bundle with 541 camera samples')
+    if data[:8] not in (b'OJUI0001', b'RJUI0001') or data[-28136:-28132] != struct.pack('<I', 541):
+        raise ValueError('Expected an RJUI0001 bundle with 541 camera samples')
     sprites = []
     def add(name, image, dx=0, dy=0, advance=0):
         sprites.append((name, image.convert('RGBA'), dx, dy, advance))
@@ -88,7 +88,7 @@ def export(report, legacy, output, fonts):
         atlases[-1].paste(im, (x, y))
         entries.append((name, len(atlases)-1, x, y, im.width, im.height, dx, dy, advance))
         x += im.width + 4; row = max(row, im.height)
-    blob = bytearray(b'OJUI0004')
+    blob = bytearray(b'RJUI0004')
     blob.extend(struct.pack('<IfI', len(atlases), 36.0, len(entries)))
     for atlas in atlases: blob.extend(struct.pack('<2I', *atlas.size))
     blob.extend(struct.pack('<I',len(sizes)))
@@ -102,8 +102,8 @@ def export(report, legacy, output, fonts):
     blob.extend(data[-28136:])
     blob.extend(struct.pack("<15f",*cursor_values))
     output.mkdir(parents=True, exist_ok=False)
-    (output/'menu.ojui').write_bytes(blob)
-    (output/'manifest.json').write_text(json.dumps(dict(format='OJUI0004', font_sizes=sizes, logo_size=screens.logo.size, cursor_size=screens.texture('officialcursor_alpha2_desaturated.dds').size,
+    (output/'menu.rjui').write_bytes(blob)
+    (output/'manifest.json').write_text(json.dumps(dict(format='RJUI0004', font_sizes=sizes, logo_size=screens.logo.size, cursor_size=screens.texture('officialcursor_alpha2_desaturated.dds').size,
         atlas_layers=len(atlases), sprites=len(entries), camera_samples=541,
         provenance=str(report), camera_bundle=str(legacy),
         limitations=['Independent reconstructed layouts and session profiles',
@@ -116,4 +116,5 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('report', type=Path); p.add_argument('legacy', type=Path); p.add_argument('output', type=Path)
     p.add_argument('--fonts', required=True, type=Path, help='Directory of Read-MFT exports named by size')
-    a = p.parse_args(); export(a.report, a.legacy, a.output, a.fonts)
+    p.add_argument('--asset-root', type=Path, help='Extracted menu directory containing pop4common.mgm and texture/')
+    a = p.parse_args(); export(a.report, a.legacy, a.output, a.fonts, asset_root=a.asset_root)

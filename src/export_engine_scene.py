@@ -78,13 +78,13 @@ def convert(source, camera, output):
     camera_values = matrix[3][:3] + [-v for v in matrix[0][:3]] + matrix[2][:3] + [-v for v in matrix[1][:3]] + [poses['vertical_fov']]
     all_values = camera_values + [value for v in faces for value in v]
     if not all(math.isfinite(x) for x in all_values): raise ValueError('Non-finite scene data')
-    blob = bytearray(b'OJSCN001')
+    blob = bytearray(b'RJSCN001')
     blob.extend(struct.pack('<4I13f', len(faces), size, size, len(used), *camera_values))
     for v in faces:
         blob.extend(struct.pack('<9f', *v[:-1], layers[int(v[-1])]))
     blob.extend(texture_data)
     output.mkdir(parents=True, exist_ok=False)
-    (output/'menu.ojscene').write_bytes(blob)
+    (output/'menu.rjscene').write_bytes(blob)
     evidence = dict(source_sha256=report['source_sha256'], obj_sha256=hashlib.sha256((source/'scene.obj').read_bytes()).hexdigest(),
         camera_sha256=hashlib.sha256(camera.read_bytes()).hexdigest(), package_sha256=hashlib.sha256(blob).hexdigest(),
         objects=counts, object_count=len(counts), triangles=len(faces)//3, textures=texture_report, excluded=excluded,
@@ -93,7 +93,7 @@ def convert(source, camera, output):
         'Stored diagnostic vertex colors; no native dynamic lighting', 'Alpha cutout threshold 0.5; no blending',
         'Fog, multi-stage objects and partial objects excluded'])
     (output/'manifest.json').write_text(json.dumps(evidence,indent=2),encoding='utf-8')
-    print(f"{len(counts)} objects; {len(faces)//3} triangles; {len(used)} texture layers -> {output/'menu.ojscene'}")
+    print(f"{len(counts)} objects; {len(faces)//3} triangles; {len(used)} texture layers -> {output/'menu.rjscene'}")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)

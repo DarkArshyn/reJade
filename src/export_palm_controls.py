@@ -1,4 +1,4 @@
-"""Build sparse OJSCN005 palm controls from frozen GAOs and local mesh coordinates."""
+"""Build sparse RJSCN005 palm controls from frozen GAOs and local mesh coordinates."""
 import struct
 import numpy as np
 from inspect_menu_palms import inspect

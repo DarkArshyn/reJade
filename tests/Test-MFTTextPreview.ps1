@@ -92,7 +92,7 @@ function Read-PngRgba([string]$Path) {
     }
 }
 $tool=Join-Path $PSScriptRoot '../tools/Export-MFTTextPreview.ps1'
-$root=Join-Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'reports') ('openjade-text-'+[guid]::NewGuid().ToString('N'))
+$root=Join-Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'reports') ('rejade-text-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($root)
 # Independent 8x8 fixture, with a 2x2 glyph, negative bearing and explicit advance.
 $b=New-Object byte[] 5312

@@ -10,7 +10,7 @@ param([string]$GameArchive)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
-Import-Module (Join-Path $project 'src/OpenJade.BIG.psm1') -Force
+Import-Module (Join-Path $project 'src/ReJade.BIG.psm1') -Force
 $run=Join-Path $project ('reports/big-extraction-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($run)
 $checks=New-Object 'System.Collections.Generic.List[string]'
@@ -43,23 +43,23 @@ Assert ($m.BlockOffset -eq 300 -and $m.PayloadOffset -eq 304 -and $m.EndOffset -
 Assert ($m.MetadataSizeHighBit -and $m.MetadataSizeRaw -eq (2147483648L+$payload.Length)) 'Raw metadata size flag retained'
 Assert ($m.Verified -and -not $m.PrefixIncluded -and -not $m.Decompressed -and $m.Mode -ceq 'StoredPayload') 'Manifest describes stored copy only'
 Assert ($m.ArchiveSHA256 -ceq $before -and $m.SourcePayloadSHA256 -ceq $m.OutputSHA256 -and $m.OutputSHA256 -ceq (Hash $payload)) 'Source archive and payload hashes recorded'
-$decimal=Export-OpenJadeBIGEntry $fixture '4294967295' (Join-Path $run 'decimal')
+$decimal=Export-ReJadeBIGEntry $fixture '4294967295' (Join-Path $run 'decimal')
 Assert ($decimal.SHA256 -ceq $result.SHA256) 'Decimal ID selects same payload'
-$empty=Export-OpenJadeBIGEntry $fixture '123' (Join-Path $run 'empty')
+$empty=Export-ReJadeBIGEntry $fixture '123' (Join-Path $run 'empty')
 Assert ((Get-Item $empty.OutputPath).Length -eq 0 -and $empty.SHA256 -ceq (Hash ([byte[]]@()))) 'Empty payload at EOF extracted and hashed'
-Refuses {Export-OpenJadeBIGEntry $fixture '123' (Join-Path $run 'hex')} 'Existing directory refused'
+Refuses {Export-ReJadeBIGEntry $fixture '123' (Join-Path $run 'hex')} 'Existing directory refused'
 Assert ((Get-FileHash $result.OutputPath).Hash -ceq (Hash $payload)) 'Existing payload unchanged'
-Refuses {Export-OpenJadeBIGEntry $fixture '123' (Join-Path $project 'game/forbidden')} 'Game output refused'
+Refuses {Export-ReJadeBIGEntry $fixture '123' (Join-Path $project 'game/forbidden')} 'Game output refused'
 foreach($id in @('-1','0x100000000','4294967296','bad','0x','456')) {
     $out=Join-Path $run ('reject-'+[guid]::NewGuid().ToString('N'))
-    Refuses {Export-OpenJadeBIGEntry $fixture $id $out} "Invalid or missing ID refused: $id"
+    Refuses {Export-ReJadeBIGEntry $fixture $id $out} "Invalid or missing ID refused: $id"
     Assert (-not (Test-Path $out)) 'Rejected ID creates no output'
 }
 foreach($change in @(@{O=80;V=[uint32]::MaxValue},@{O=92;V=1},@{O=68;V=0},@{O=300;V=[uint32]::MaxValue},@{O=4;V=38})) {
     $copy=[byte[]]$bytes.Clone();Put $copy $change.O $change.V
     $bad=Join-Path $run 'bad.bf';[IO.File]::WriteAllBytes($bad,$copy)
     $out=Join-Path $run ('bad-'+[guid]::NewGuid().ToString('N'))
-    Refuses {Export-OpenJadeBIGEntry $bad '0xFFFFFFFF' $out} "Ambiguous or invalid archive refused at $($change.O)"
+    Refuses {Export-ReJadeBIGEntry $bad '0xFFFFFFFF' $out} "Ambiguous or invalid archive refused at $($change.O)"
     Assert (-not (Test-Path $out)) 'Rejected archive creates no output'
 }
 Assert ((Get-FileHash $fixture).Hash -ceq $before) 'Synthetic source unchanged'
@@ -67,7 +67,7 @@ $real=@()
 if($GameArchive) {
     $before=(Get-FileHash -LiteralPath $GameArchive).Hash
     foreach($id in @('0x03090337','0xF402E7E7')) {
-        $result=Export-OpenJadeBIGEntry $GameArchive $id (Join-Path $run $id)
+        $result=Export-ReJadeBIGEntry $GameArchive $id (Join-Path $run $id)
         $m=Get-Content -LiteralPath $result.ManifestPath -Raw | ConvertFrom-Json
         $stream=[IO.File]::OpenRead((Resolve-Path -LiteralPath $GameArchive).ProviderPath)
         $reader=New-Object IO.BinaryReader($stream)

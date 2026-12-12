@@ -1,16 +1,24 @@
 # =============================================================================
-# OpenJade - Original game data and research
+# reJade - Original game data and research
 # =============================================================================
 
 # Original game data, historical copies and generated reports are private.
 /game/
-/OLD-Archive/
 /reports/*
 !/reports/README.md
 
-# Python cache
-/src/__pycache__/
-/tests/__pycache__/
+# Python bytecode and tool caches
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local Python virtual environments
+.venv/
+.venvs/
+venv/
 
 # Do not publish extracted assets from any working directory.
 *.bf
@@ -23,7 +31,7 @@
 *.bik
 
 # =============================================================================
-# OpenJade Engine - Rust / Cargo
+# reJade Engine - Rust / Cargo
 # =============================================================================
 
 # Cargo build artifacts (debug, release, incremental builds)
@@ -48,16 +56,60 @@
 *.ilk
 *.bak
 *.log
+
 # Local research scene packages contain extracted assets.
-*.ojscene
+*.rjscene
 
 # Local UI bundles include extracted interface assets.
-*.ojui
+*.rjui
 
-# OpenJade-owned local graphics preferences
-*.ojsettings
-*.ojsettings.*.tmp
+# reJade-owned local graphics preferences
+*.rjsettings
+*.rjsettings.*.tmp
 
 # Local native viewer profiles and settings
+*.rjmenu
+*.rjmenu.*.tmp
+
+# Generated actor and animation sidecars
+*.actor
+*.actorlight
+*.actororigins
+*.sheath
+*.reflection
+*.swordmips
+*.placement
+*.idle
+*.step
+*.walk
+*.stop
+*.rest
+*.release
+*.blend
+*.idleposes
+*.turn[0-9]*
+
+# Generated environment sidecars
+*.leaf
+*.trunk
+*.glow
+*.fixtures
+*.flight
+*.rido[1-4]
+*.rain
+*.splash
+*.birds
+*.pollen
+*.fog
+
+# Local comparison references
+*.poses
+*.lightingposes
+
+# Legacy content
+*.ojscene
+*.ojui
+*.ojsettings
+*.ojsettings.*.tmp
 *.ojmenu
 *.ojmenu.*.tmp

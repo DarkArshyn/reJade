@@ -9,20 +9,20 @@ from prince_scene_lights import parameters
 
 def read_scene(path):
     raw=path.read_bytes();original=raw;magic=raw[:8];palms=b''
-    if magic==b'OJSCN005':
+    if magic in (b'OJSCN005',b'RJSCN005'):
         count=struct.unpack_from('<I',raw,len(raw)-4)[0]
         if not 0<count<=1000000 or len(raw)<80+count*44:raise ValueError('Invalid palm trailer')
         palms=raw[-4-count*44:];raw=raw[:-4-count*44]
-    if magic not in (b'OJSCN003',b'OJSCN004',b'OJSCN005'):raise ValueError('Unsupported scene revision')
+    if magic not in (b'OJSCN003',b'OJSCN004',b'OJSCN005',b'RJSCN003',b'RJSCN004',b'RJSCN005'):raise ValueError('Unsupported scene revision')
     nv,w,h,nl=struct.unpack_from('<4I',raw,8);end=76+nv*36+w*h*nl*4
     if len(raw)<end+4:raise ValueError('Truncated scene')
     nd=struct.unpack_from('<I',raw,end)[0];tail=end+4+nd*48
-    if tail+nl*8+(nd*8 if magic!=b'OJSCN003' else 0)!=len(raw):raise ValueError('Invalid scene extent')
+    if tail+nl*8+(nd*8 if magic not in (b'OJSCN003',b'RJSCN003') else 0)!=len(raw):raise ValueError('Invalid scene extent')
     return dict(raw=original,palms=palms,nv=nv,w=w,h=h,nl=nl,nd=nd,
         vertices=np.frombuffer(raw,'<f4',nv*9,76).reshape(nv,9).copy(),
         pixels=np.frombuffer(raw,np.uint8,w*h*nl*4,76+nv*36).reshape(nl,h,w,4),
         draws=[bytearray(raw[end+4+i*48:end+4+(i+1)*48]) for i in range(nd)],
-        sizes=raw[tail:tail+nl*8],rates=raw[tail+nl*8:] if magic!=b'OJSCN003' else bytes(nd*8))
+        sizes=raw[tail:tail+nl*8],rates=raw[tail+nl*8:] if magic not in (b'OJSCN003',b'RJSCN003') else bytes(nd*8))
 
 def assemble(menu,actor,source,output):
     if output.exists():raise FileExistsError(output)
@@ -38,36 +38,39 @@ def assemble(menu,actor,source,output):
     for draw in prince['draws']:
         first,count,blend,flags=struct.unpack_from('<4I',draw)
         struct.pack_into('<4I',draw,0,first+scene['nv'],count,blend,flags+2) # Native-range vertex fog.
-    draws=scene['draws']+prince['draws'];header=bytearray(scene['raw'][:76]);header[:8]=b'OJSCN005' if scene['palms'] else b'OJSCN004'
+    draws=scene['draws']+prince['draws'];header=bytearray(scene['raw'][:76]);header[:8]=b'RJSCN005' if scene['palms'] else b'RJSCN004'
     struct.pack_into('<4I',header,8,scene['nv']+prince['nv'],w,h,layers)
     raw=header+scene['vertices'].astype('<f4').tobytes()+vertices.astype('<f4').tobytes()+pixels.tobytes()+struct.pack('<I',len(draws))+b''.join(draws)+scene['sizes']+prince['sizes']+scene['rates']+prince['rates']+scene['palms']
-    output.mkdir(parents=True);(output/'menu.ojscene').write_bytes(raw)
+    output.mkdir(parents=True);(output/'menu.rjscene').write_bytes(raw)
     for path in menu.parent.glob(menu.stem+'.*'):
-        if path.suffix not in ('.ojscene','.actororigins','.reflection','.swordmips'):shutil.copyfile(path,output/('menu'+path.suffix))
+        if path.suffix not in ('.ojscene','.rjscene','.actororigins','.reflection','.swordmips'):shutil.copyfile(path,output/('menu'+path.suffix))
     for suffix in ('.actor','.sheath','.actorlight'):
         shutil.copyfile(actor.with_suffix(suffix),output/('menu'+suffix))
     reflection_path=actor.with_suffix('.reflection')
     if reflection_path.exists():
         data=bytearray(reflection_path.read_bytes())
-        if len(data)!=32 or data[:8]!=b'OJREFL01':raise ValueError('Invalid reflection sidecar')
+        if len(data)!=32 or data[:8] not in (b'OJREFL01', b'RJREFL01'):raise ValueError('Invalid reflection sidecar')
         first,count,layer=struct.unpack_from('<3I',data,8)
         struct.pack_into('<3I',data,8,first+scene['nv'],count,layer+scene['nl'])
+        data[:8]=b'RJREFL01'
         (output/'menu.reflection').write_bytes(data)
     mip_path=actor.with_suffix('.swordmips')
     if mip_path.exists():
         data=bytearray(mip_path.read_bytes())
-        if len(data)!=43664 or data[:8]!=b'OJSWMP01':raise ValueError('Invalid sword mips')
+        if len(data)!=43664 or data[:8] not in (b'OJSWMP01', b'RJSWMP01'):raise ValueError('Invalid sword mips')
         layer=struct.unpack_from('<I',data,8)[0]
         struct.pack_into('<I',data,8,layer+scene['nl'])
+        data[:8]=b'RJSWMP01'
         (output/'menu.swordmips').write_bytes(data)
     origin_path=actor.with_suffix('.actororigins')
     if origin_path.exists():shutil.copyfile(origin_path,output/'menu.actororigins')
     light=bytearray((output/'menu.actorlight').read_bytes())
-    if len(light)<136 or light[:8]!=b'OJALIT01':raise ValueError('Invalid actor lighting sidecar')
+    if len(light)<136 or light[:8] not in (b'OJALIT01', b'RJALIT01'):raise ValueError('Invalid actor lighting sidecar')
     values=parameters(r,placement,struct.unpack_from('<31f',light,12))
     struct.pack_into('<31f',light,12,*values)
+    light[:8]=b'RJALIT01'
     (output/'menu.actorlight').write_bytes(light)
-    (output/'menu.placement').write_bytes(b'OJAPL001'+struct.pack('<I16f',scene['nv'],*placement.ravel()))
+    (output/'menu.placement').write_bytes(b'RJAPL001'+struct.pack('<I16f',scene['nv'],*placement.ravel()))
     report=dict(menu=str(menu.resolve()),actor=str(actor.resolve()),menu_sha256=hashlib.sha256(scene['raw']).hexdigest(),actor_sha256=hashlib.sha256(prince['raw']).hexdigest(),
                 scene_sha256=hashlib.sha256(raw).hexdigest(),checkpoint='0F0053D9',placement=placement.tolist(),grounding=grounding,source=r.sources,records=r.used,
                 actor_vertex_range=[scene['nv'],scene['nv']+prince['nv']],

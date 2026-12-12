@@ -14,7 +14,7 @@
 param([Parameter(Mandatory)][string]$Path,[string]$OutputDirectory)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.BIG.psm1')
-$archive=Get-OpenJadeBIGIndex -Path $Path
-if($OutputDirectory) { Export-OpenJadeBIGReport -Archive $archive -OutputDirectory $OutputDirectory | Out-Host }
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.BIG.psm1')
+$archive=Get-ReJadeBIGIndex -Path $Path
+if($OutputDirectory) { Export-ReJadeBIGReport -Archive $archive -OutputDirectory $OutputDirectory | Out-Host }
 $archive

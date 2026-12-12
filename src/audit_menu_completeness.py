@@ -64,7 +64,7 @@ def fog_probes(package, manifest):
     """
     data=package.read_bytes()
     if hashlib.sha256(data).hexdigest()!=manifest['package_sha256']: raise ValueError('Package hash')
-    if data[:8]!=b'OJSCN003': raise ValueError('Package version')
+    if data[:8] not in (b'OJSCN003', b'RJSCN003'): raise ValueError('Package version')
     nv,w,h,nl=struct.unpack_from('<4I',data,8)
     camera=np.array(struct.unpack_from('<13f',data,24)); eye=camera[:3]
     vertices=np.frombuffer(data,dtype='<f4',count=nv*9,offset=76).reshape(-1,9)
@@ -107,6 +107,17 @@ def fog_probes(package, manifest):
             result.append(dict(pixel=[x,y],depth=nearest[0],fog=[dict(object=h[1],alpha=h[4],depth=h[0]) for h in fog],transmission=float(np.prod([1-h[4] for h in fog]))))
     return result
 
+def resolve_scene_package(package_dir):
+    candidates=[
+        package_dir/name
+        for name in ('menu.rjscene','menu.ojscene')
+        if (package_dir/name).is_file()
+    ]
+    if not candidates:
+        raise FileNotFoundError(f'No menu scene package in {package_dir}')
+    if len(candidates)!=1:
+        raise ValueError(f'Ambiguous menu scene package in {package_dir}')
+    return candidates[0]
 
 def audit(source, scene, package_dir, output):
     raw=source.read_bytes()
@@ -154,7 +165,7 @@ def audit(source, scene, package_dir, output):
     result=dict(source_sha256=HASH,cached_balcony=cached_balcony(by),materials=materials,
                 missing_or_changed_submitted_images=missing,excluded=excluded,
                 named_lights=[dict(key=k,name=n,runtime='not implemented as a scene light') for k,n in names.items() if '_LUM_' in n],
-                fog_probes=fog_probes(package_dir/'menu.ojscene',manifest),
+                fog_probes=fog_probes(resolve_scene_package(package_dir),manifest),
                 limitations=['Named lights are not proof of active runtime lighting',
                              'Texture submission is not proof of visible screen coverage',
                              'Fog probes use exported fixed pose/phase, not original-game depth or fog state',

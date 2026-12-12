@@ -22,7 +22,7 @@ class NativeMipTests(unittest.TestCase):
             with patch("export_leaf.HASH", hashlib.sha256(raw).hexdigest()), patch("export_leaf.records", return_value=records):
                 base = bytes([0,0,0,255]) * (256*256)
                 result = export_trunk(source, 3, base)
-                self.assertEqual(result[:16], b"OJTRNK01" + struct.pack("<II",3,6))
+                self.assertEqual(result[:16], b"RJTRNK01" + struct.pack("<II",3,6))
                 self.assertEqual(len(result), 349456)
                 self.assertEqual(result[16:], bytes([0,0,0,255])*87360)
                 with self.assertRaisesRegex(ValueError, "base does not match"):

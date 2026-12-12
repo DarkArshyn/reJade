@@ -1,6 +1,9 @@
 # External reference: Swyter/poptools
 
-Reviewed: 2026-10-09. Author: Swyter. Repository:
+Initial review: 2026-10-09.
+Last documentation review: 2026-12-12.
+
+Author: Swyter. Repository:
 [Swyter/poptools](https://github.com/Swyter/poptools).
 Pinned revision: `c1535e8df1e0e0a4336ba813ec041d0bc86f0ed8`
 (commit timestamp 2024-08-08, retrieved from the GitHub API).
@@ -13,7 +16,7 @@ Relevant primary references:
 
 The POPData layout corroborates the current index arithmetic. The BIG template
 describes a distinct layout with numeric IDs and size-prefixed blocks; its
-string-table positioning includes build-specific addresses. OpenJade uses this
+string-table positioning includes build-specific addresses. reJade uses this
 as research evidence and validates the inspected ranges against local files.
 
 The recursive tree at this revision contains no file named LICENSE, COPYING or

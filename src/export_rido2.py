@@ -1,4 +1,4 @@
-"""Export the bounded rido2 component beside a matching OJSCN005 menu."""
+"""Export the bounded rido2 component beside a matching RJSCN005 menu."""
 import struct
 from pathlib import Path
 import numpy as np
@@ -38,9 +38,9 @@ def export_rido2(source, vertices, draws, audit, *, instance=2):
     wind = obj[pairs-448:pairs-424]
     parameters = obj[pairs+480:pairs+496] if planes else b""
     if instance == 2:
-        header = b"OJRIDO01"
+        header = b"RJRIDO01"
     else:
-        header = b"OJRIDO05" if planes else b"OJRIDO04"
+        header = b"RJRIDO05" if planes else b"RJRIDO04"
         parameters += wind
     return (header + struct.pack("<I", first) + matrix.tobytes() + rest.tobytes()
             + obj[pairs-400:pairs+480] + parameters + ids.astype("u1").tobytes())

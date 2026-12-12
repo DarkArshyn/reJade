@@ -13,11 +13,11 @@ from probe_menu3d import records
 ACTIONS={('route','new'):0,('route','options'):1,('route','credits'):2,('route','quit'):3,
          ('route','profiles'):4,('back',):5,('answer','Yes'):7,('answer','No'):8}
 
-def export(report,source,out):
+def export(report,source,out,*,asset_root=None):
     raw=checked_read(source,MENU_HASH);rs=records(raw)
     _,cam=unique_record(raw,rs,0x30000cf0);_,cf1=unique_record(raw,rs,0x30000cf1)
     n=struct.unpack_from('<I',cam,16)[0];capture=np.array(struct.unpack_from('<16f',cam,30+n)).reshape(4,4);capture[:,3]=[0,0,0,1]
-    tracks=decode(cf1);screens=Screens(report);model=Model()
+    tracks=decode(cf1);screens=Screens(report,asset_root=asset_root);model=Model()
     frames=[];pages=[]
     for page in ['main','options','credits','quit','notice']:
         def render(hover):
@@ -31,11 +31,11 @@ def export(report,source,out):
                 for label,y,dest in [('Controls',170,'keyboard'),('Game',232,'game'),('Graphics',295,'effects'),('Sound',357,'sound')]: screens.text(label,375,y,18,action=('route',dest))
                 screens.text('Back',62,536,18,action=('back',))
             elif page=='quit':
-                screens.box((100,225,590,153));screens.text('Quit the OpenJade preview?',400,255,18,'center')
+                screens.box((100,225,590,153));screens.text('Quit the reJade preview?',400,255,18,'center')
                 for label,x in [('Yes',255),('No',540)]:screens.text(label,x,343,18,'center',('answer',label))
             else:
                 screens.box((90,220,620,180))
-                labels=['OpenJade - independent research preview','Original game credits are not integrated.'] if page=='credits' else ['This feature is not integrated yet.','Detailed menus remain in the Python simulation.']
+                labels=['reJade - independent research preview','Original game credits are not integrated.'] if page=='credits' else ['This feature is not integrated yet.','Detailed menus remain in the Python simulation.']
                 for i,label in enumerate(labels):screens.text(label,400,250+45*i,15,'center',width=590)
                 screens.text('Back',62,536,18,action=('back',))
             return screens.image,screens.hits
@@ -46,7 +46,7 @@ def export(report,source,out):
             for y in (0,512):
                 for x in (0,512):
                     tile=Image.new('RGBA',(512,512));tile.paste(frame.crop((x,y,min(x+512,800),min(y+512,600))),(0,0));frames.append(tile.tobytes())
-    blob=bytearray(b'OJUI0001');blob.extend(struct.pack('<I',len(pages)))
+    blob=bytearray(b'RJUI0001');blob.extend(struct.pack('<I',len(pages)))
     for page in pages:
         blob.extend(struct.pack('<I',len(page)))
         for action,rect in page:blob.extend(struct.pack('<I4f',action,*rect))
@@ -57,10 +57,11 @@ def export(report,source,out):
         pose=sample_pose(capture,tracks,i/60)
         values=[*pose[3,:3],*-pose[0,:3],*pose[2,:3],*-pose[1,:3],59.3790785093875]
         blob.extend(struct.pack('<13f',*values))
-    out.mkdir(parents=True,exist_ok=False);(out/'menu.ojui').write_bytes(blob)
+    out.mkdir(parents=True,exist_ok=False);(out/'menu.rjui').write_bytes(blob)
     (out/'manifest.json').write_text(json.dumps(dict(source_sha256=MENU_HASH,pages=pages,texture_layers=len(frames),camera_samples=541,sample_rate=60,duration=9,
-        limitations=['UI layouts are research reconstructions','Only main/options navigation and quit confirmation are native; settings/profiles remain Python-only','Camera baked with existing native-derived sampler; UI trigger is explicitly wired by OpenJade','No gameplay or original cutscene execution']),indent=2))
+        limitations=['UI layouts are research reconstructions','Only main/options navigation and quit confirmation are native; settings/profiles remain Python-only','Camera baked with existing native-derived sampler; UI trigger is explicitly wired by reJade','No gameplay or original cutscene execution']),indent=2))
     print(f'{len(pages)} pages, {len(frames)} texture layers, 541 camera samples')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('report',type=Path);p.add_argument('source',type=Path);p.add_argument('output',type=Path)
-    a=p.parse_args();export(a.report,a.source,a.output)
+    p.add_argument('--asset-root', type=Path, help='Extracted menu directory containing pop4common.mgm and texture/')
+    a=p.parse_args();export(a.report,a.source,a.output,asset_root=a.asset_root)

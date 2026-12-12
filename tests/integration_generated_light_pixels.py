@@ -14,6 +14,14 @@ parser.add_argument('--viewer',type=Path,required=True)
 parser.add_argument('--profile',action='store_true')
 args=parser.parse_args();source=args.source;out=args.output;out.mkdir(parents=True,exist_ok=False)
 poses=json.loads(args.poses.read_text(encoding='utf-8'));viewer=args.viewer
+scene_candidates=[
+    source/name
+    for name in ('menu.rjscene','menu.ojscene')
+    if (source/name).is_file()
+]
+if len(scene_candidates)!=1:
+    raise ValueError('Expected exactly one scene package')
+scene_name=scene_candidates[0].name
 assert {0,4.5,9}.issubset({p['time'] for p in poses['poses']})
 results=[]
 for time in [0,4.5,9]:
@@ -21,10 +29,10 @@ for time in [0,4.5,9]:
  target=out/f'camera-{time:g}';target.mkdir()
  for f in source.glob('menu.*'):shutil.copyfile(f,target/f.name)
  m=pose['matrix'];camera=m[3][:3]+[-x for x in m[0][:3]]+m[2][:3]+[-x for x in m[1][:3]]+[poses['vertical_fov']]
- path=target/'menu.ojscene';blob=bytearray(path.read_bytes());struct.pack_into('<13f',blob,24,*camera);path.write_bytes(blob)
+ path=target/scene_name;blob=bytearray(path.read_bytes());struct.pack_into('<13f',blob,24,*camera);path.write_bytes(blob)
  (target/'camera.json').write_text(json.dumps(pose,indent=2),encoding='utf-8')
  for mode in ['dynamic','frozen','off','dynamic-repeat']:
-  os.environ['OPENJADE_GENERATED_LIGHT']=mode.split('-')[0]
+  os.environ['REJADE_GENERATED_LIGHT']=mode.split('-')[0]
   print(time,mode,verify(path,target/mode,viewer,2.),flush=True)
  def image(mode):return np.array(Image.open(target/mode/'prince.png').convert('RGB'))
  dynamic=image('dynamic');assert np.array_equal(dynamic,image('dynamic-repeat'))
@@ -39,14 +47,14 @@ for time in [0,4.5,9]:
  if time>0:assert row['frozen']['changed_pixels']>0
  # Per-receiver origins may already differ from the frozen shared term at time zero.
  results.append(row);print('pixel result',row,flush=True)
-os.environ.pop('OPENJADE_GENERATED_LIGHT',None)
+os.environ.pop('REJADE_GENERATED_LIGHT',None)
 (out/'pixels.json').write_text(json.dumps(results,indent=2),encoding='utf-8')
 # Same endpoint and workload, separate processes, no screenshot layer while profiling.
 for mode in (['frozen','dynamic','dynamic','frozen'] if args.profile else []):
  number=len(list(out.glob('timing-*.txt')))
- env=dict(os.environ,OPENJADE_PROFILE_FRAMES='1800',OPENJADE_PROFILE_PRESENT='fifo',OPENJADE_GENERATED_LIGHT=mode)
- for key in ['OPENJADE_CAPTURE_SECONDS','VK_INSTANCE_LAYERS','VK_SCREENSHOT_FRAMES','VK_SCREENSHOT_DIR']:env.pop(key,None)
- result=subprocess.run([str(viewer),'--scene',str(out/'camera-9/menu.ojscene'),'--color-pipeline','legacy-unorm','--validation'],env=env,capture_output=True,text=True,timeout=90,check=True)
+ env=dict(os.environ,REJADE_PROFILE_FRAMES='1800',REJADE_PROFILE_PRESENT='fifo',REJADE_GENERATED_LIGHT=mode)
+ for key in ['REJADE_CAPTURE_SECONDS','VK_INSTANCE_LAYERS','VK_SCREENSHOT_FRAMES','VK_SCREENSHOT_DIR']:env.pop(key,None)
+ result=subprocess.run([str(viewer),'--scene',str(out/'camera-9'/scene_name),'--color-pipeline','legacy-unorm','--validation'],env=env,capture_output=True,text=True,timeout=90,check=True)
  text=result.stdout+result.stderr;assert 'validation errors: 0' in text and 'VUID-' not in text
  (out/f'timing-{number}-{mode}.txt').write_text(text,encoding='utf-8')
  print(mode,'\n'.join(line for line in text.splitlines() if line.startswith('Timing ')),flush=True)

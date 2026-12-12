@@ -19,9 +19,12 @@ pub struct Curtain {
 }
 impl Curtain {
     pub fn decode(b: &[u8], vertices: &[f32]) -> io::Result<Self> {
-        let legacy = b.starts_with(b"OJRIDO01") && b.len() == 1368;
-        let has_plane = legacy || (b.starts_with(b"OJRIDO05") && b.len() == 1392);
-        if !has_plane && !(b.starts_with(b"OJRIDO04") && b.len() == 1376) {
+        let legacy = (b.starts_with(b"OJRIDO01") || b.starts_with(b"RJRIDO01")) && b.len() == 1368;
+        let has_plane = legacy
+            || ((b.starts_with(b"OJRIDO05") || b.starts_with(b"RJRIDO05")) && b.len() == 1392);
+        if !has_plane
+            && !((b.starts_with(b"OJRIDO04") || b.starts_with(b"RJRIDO04")) && b.len() == 1376)
+        {
             return Err(invalid("Invalid rido2 data"));
         }
         let word = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());

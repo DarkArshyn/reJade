@@ -30,7 +30,7 @@ def export(output, sources):
         rows.append(dict(action=action,request=request,descriptor=f'{key:08X}',
             word=f'{word:08X}',duration_seconds=(((word>>24)&63)+1)/60,
             source_sha256=hashlib.sha256(data).hexdigest()))
-    payload=b'OJBLD001'+struct.pack('<6I',*words)
+    payload=b'RJBLD001'+struct.pack('<6I',*words)
     output.write_bytes(payload)
     return dict(transitions=rows,sha256=hashlib.sha256(payload).hexdigest(),
         limits='Bounded transition maps; no native turn-angle selection or full gameplay controller')

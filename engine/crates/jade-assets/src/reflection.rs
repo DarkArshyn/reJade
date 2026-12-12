@@ -10,7 +10,7 @@ pub struct Reflection {
 }
 impl Reflection {
     pub fn decode(data: &[u8], scene: &Scene) -> io::Result<Self> {
-        if data.len() != 32 || &data[..8] != b"OJREFL01" {
+        if data.len() != 32 || !matches!(&data[..8], b"OJREFL01" | b"RJREFL01") {
             return Err(invalid("Invalid reflection sidecar"));
         }
         let word = |at| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
@@ -44,7 +44,7 @@ impl Reflection {
 mod tests {
     use super::*;
     fn fixture() -> Scene {
-        let mut bytes = b"OJSCN002".to_vec();
+        let mut bytes = b"RJSCN002".to_vec();
         for x in [3u32, 1, 1, 1] {
             bytes.extend(x.to_le_bytes());
         }
@@ -64,7 +64,7 @@ mod tests {
             bytes.extend(x.to_le_bytes());
         }
         let mut scene = Scene::decode(&bytes).unwrap();
-        let mut actor = b"OJACT001".to_vec();
+        let mut actor = b"RJACT001".to_vec();
         for x in [1u32, 0, 3] {
             actor.extend(x.to_le_bytes());
         }
@@ -84,7 +84,7 @@ mod tests {
             }
         }
         let mut actor = crate::actor::Actor::decode(&actor, 3).unwrap();
-        let mut light = b"OJALIT01".to_vec();
+        let mut light = b"RJALIT01".to_vec();
         light.extend(3u32.to_le_bytes());
         for i in 0..31 {
             light.extend((if i == 3 || i == 9 { 1f32 } else { 0. }).to_le_bytes());
@@ -102,7 +102,7 @@ mod tests {
     #[test]
     fn reflection_requires_complete_opaque_actor_draw_and_bounded_texture() {
         let scene = fixture();
-        let mut bytes = b"OJREFL01".to_vec();
+        let mut bytes = b"RJREFL01".to_vec();
         for x in [0u32, 3, 0] {
             bytes.extend(x.to_le_bytes());
         }

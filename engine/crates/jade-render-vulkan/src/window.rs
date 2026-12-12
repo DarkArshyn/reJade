@@ -86,14 +86,14 @@ impl Presenter {
         scene: Option<Scene>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let timing = frame_timing::Timing::new()?;
-        let fixed_seconds = std::env::var("OPENJADE_CAPTURE_SECONDS")
+        let fixed_seconds = std::env::var("REJADE_CAPTURE_SECONDS")
             .ok()
             .map(|s| s.parse::<f32>())
             .transpose()?;
         if fixed_seconds.is_some_and(|t| !t.is_finite() || !(0.0..=86400.0).contains(&t)) {
-            return Err("Invalid OPENJADE_CAPTURE_SECONDS".into());
+            return Err("Invalid REJADE_CAPTURE_SECONDS".into());
         }
-        let generated_light = match std::env::var("OPENJADE_GENERATED_LIGHT").as_deref() {
+        let generated_light = match std::env::var("REJADE_GENERATED_LIGHT").as_deref() {
             Err(std::env::VarError::NotPresent) | Ok("dynamic") => {
                 jade_assets::actor::GeneratedLight::Dynamic
             }
@@ -101,11 +101,11 @@ impl Presenter {
             Ok("off") => jade_assets::actor::GeneratedLight::Disabled,
             _ => {
                 return Err(
-                    "Invalid OPENJADE_GENERATED_LIGHT; expected dynamic, frozen or off".into(),
+                    "Invalid REJADE_GENERATED_LIGHT; expected dynamic, frozen or off".into(),
                 )
             }
         };
-        if std::env::var_os("OPENJADE_GENERATED_LIGHT").is_some() {
+        if std::env::var_os("REJADE_GENERATED_LIGHT").is_some() {
             println!("Generated light diagnostic: {generated_light:?}");
         }
         // SAFETY: retained Arc keeps native handles alive. Each created handle is
@@ -128,7 +128,7 @@ impl Presenter {
                 vec![]
             };
             let app = vk::ApplicationInfo::default()
-                .application_name(c"OpenJade")
+                .application_name(c"reJade")
                 .api_version(vk::API_VERSION_1_0);
             let instance = entry.create_instance(
                 &vk::InstanceCreateInfo::default()
@@ -164,7 +164,7 @@ impl Presenter {
                 panel: None,
                 scene,
                 menu_frame: None,
-                idle_capture_start: std::env::var("OPENJADE_PRINCE_IDLE_START")
+                idle_capture_start: std::env::var("REJADE_PRINCE_IDLE_START")
                     .ok()
                     .and_then(|s| s.parse::<f64>().ok())
                     .filter(|s| s.is_finite() && (0. ..=86400.).contains(s)),

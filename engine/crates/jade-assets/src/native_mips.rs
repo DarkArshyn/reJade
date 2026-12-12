@@ -7,7 +7,7 @@ pub struct TrunkMips {
 }
 impl TrunkMips {
     pub fn decode(bytes: &[u8], sizes: &[[u32; 2]]) -> io::Result<Self> {
-        if bytes.len() != 349456 || &bytes[..8] != b"OJTRNK01" {
+        if bytes.len() != 349456 || !matches!(&bytes[..8], b"OJTRNK01" | b"RJTRNK01") {
             return Err(super::invalid("Invalid trunk mip extent or signature"));
         }
         let layer = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
@@ -24,7 +24,7 @@ impl TrunkMips {
 mod tests {
     use super::*;
     fn fixture() -> Vec<u8> {
-        let mut bytes = b"OJTRNK01".to_vec();
+        let mut bytes = b"RJTRNK01".to_vec();
         bytes.extend(0u32.to_le_bytes());
         bytes.extend(6u32.to_le_bytes());
         for (level, size) in [256, 128, 64, 32, 16, 8].into_iter().enumerate() {
@@ -68,7 +68,7 @@ pub struct SwordMips {
 }
 impl SwordMips {
     pub fn decode(bytes: &[u8], sizes: &[[u32; 2]], base: &[u8]) -> io::Result<Self> {
-        if bytes.len() != 43664 || &bytes[..8] != b"OJSWMP01" {
+        if bytes.len() != 43664 || !matches!(&bytes[..8], b"OJSWMP01" | b"RJSWMP01") {
             return Err(super::invalid("Invalid sword mip extent or signature"));
         }
         let layer = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
@@ -89,7 +89,7 @@ mod sword_tests {
     use super::*;
     #[test]
     fn sword_chain_has_exact_extent_and_matching_base() {
-        let mut bytes = b"OJSWMP01".to_vec();
+        let mut bytes = b"RJSWMP01".to_vec();
         bytes.extend(0u32.to_le_bytes());
         bytes.extend(5u32.to_le_bytes());
         for (i, (w, h)) in [(128, 64), (64, 32), (32, 16), (16, 8), (8, 4)]

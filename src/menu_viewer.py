@@ -71,7 +71,7 @@ def load_assets(directory):
     report = json.loads((directory / 'comparison.json').read_text(encoding='utf-8'))
     rows = report['rows']
     if [r['name'] for r in rows] != ['NewGame', 'LoadGame', 'Options', 'Credits', 'Quit', 'Back']:
-        raise ValueError('Expected a six-entry OpenJade menu prototype report.')
+        raise ValueError('Expected a six-entry reJade menu prototype report.')
     with Image.open(directory / 'prototype.png') as source:
         if source.size != (800, 600):
             raise ValueError('Expected an 800x600 prototype.')
@@ -96,7 +96,7 @@ class Viewer:
         self.closed = False
         self.key_down = None
         self.colors = load_state_colors(directory)
-        root.title('OpenJade - experimental menu viewer')
+        root.title('reJade - experimental menu viewer')
         root.resizable(False, False)
         self.canvas = tk.Canvas(root, width=800, height=600, highlightthickness=0)
         self.canvas.pack()

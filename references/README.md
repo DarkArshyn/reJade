@@ -17,3 +17,9 @@ Importer behavior is treated as format evidence, not proof of original rendering
 Ownership or absence of DRM is not inferred from a directory name. No game
 files belong in this directory or in source publication. Generated hashes and
 local verification results belong in `reports`.
+
+Research conducted before the 2026-12-12 project rename may refer to the former
+OpenJade name. These references belong to the same continuous reJade project.
+
+The rename does not change the provenance of earlier research, external
+references, implementation history or recorded validation results.

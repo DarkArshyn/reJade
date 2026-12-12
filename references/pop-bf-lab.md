@@ -1,6 +1,9 @@
 # External reference: FulGerNet/pop-bf-lab
 
-Reviewed 2026-10-09. Author/project: FulGerNet.
+Initial review: 2026-10-09.
+Last documentation review: 2026-12-12.
+
+Author/project: FulGerNet.
 [Repository](https://github.com/FulGerNet/pop-bf-lab), pinned revision
 `76ac78a10751a08fda67e8d5f711171e6f2d9605`, commit date 2026-09-27.
 
@@ -12,7 +15,7 @@ Local tests verify the resulting names, offsets and sizes on the PC GOG archive.
 
 The README mentions research using Jade Engine source layout and binary
 definitions. This reference is used as a source of hypotheses to verify against
-data; no original engine code or upstream code files are included in OpenJade.
+data; no original engine code or upstream code files are included in reJade.
 No licensing or clean-room certification is claimed. Mesh, texture, compression
 and OVA capabilities advertised by that project have not been validated here.
 
@@ -24,5 +27,4 @@ structural probe. [Local observations](../docs/observations/2026-10-09-big-compr
 support candidate envelopes, not codec correctness. No upstream decoder or
 binary dependency was copied, executed or installed.
 
-Update 2026-10-13: [OpenJade's separate decoder validation](../docs/observations/2026-10-13-lzo.md)
-compares against official miniLZO, not the decoder from this project.
+Update 2026-10-13: [reJade's separate decoder validation (conducted under the former OpenJade name)](../docs/observations/2026-10-13-lzo.md) compares against official miniLZO, not the decoder from this project.

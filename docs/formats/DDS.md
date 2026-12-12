@@ -1,6 +1,9 @@
 # Legacy DDS texture preview
 
-Date: 2026-10-13. Scope: the single-level DXT1 and DXT5 DDS files observed in
+Initial specification: 2026-10-13.
+Last documentation review: 2026-12-12.
+
+Scope: the single-level DXT1 and DXT5 DDS files observed in
 the PC GOG POPData menu texture directory.
 
 ## References
@@ -14,10 +17,14 @@ Microsoft documentation, consulted 2026-10-13:
 - [Block Compression](https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression)
   describes BC1/DXT1 and BC3/DXT5 block layouts and interpolation.
 
-The implementation is original OpenJade C#, compiled by Windows PowerShell 5.1
-with Add-Type. It uses System.Drawing to save PNGs. No game engine code or
-external image package is needed for normal use. Optional tests compare pixels
-with Pillow's independent DDS decoder.
+The implementation uses reJade's managed C# DDS decoder and PNG encoder
+(`src/ReJade.Dds.cs`), compiled locally through PowerShell 7.6 LTS using `Add-Type`.
+
+PNG encoding uses managed .NET compression and stream APIs without a dependency
+on `System.Drawing`.
+
+No game engine code or external image package is needed for normal use.
+Optional tests compare pixels with Pillow's independent DDS decoder.
 
 ## Supported input
 
@@ -69,11 +76,13 @@ outputs; retry in a new directory. Generated images remain under local reports.
 ## Tests
 
 ```powershell
-.\tests\Test-DDSPreview.ps1
-.\tests\Test-DDSPreview.ps1 -TextureDirectory .\reports\POPData-extracted\menu\texture
-# Optional independent reference, using an existing Python with Pillow:
-.\tests\Test-DDSPreview.ps1 -TextureDirectory .\reports\POPData-extracted\menu\texture -PythonPath 'C:\path\to\python.exe'
+pwsh -NoProfile -File ./tests/Test-DDSPreview.ps1
+pwsh -NoProfile -File ./tests/Test-DDSPreview.ps1 -TextureDirectory ./reports/POPData-extracted/menu/texture
+# Optional independent reference, using the configured Python interpreter with Pillow:
+pwsh -NoProfile -File ./tests/Test-DDSPreview.ps1 -TextureDirectory ./reports/POPData-extracted/menu/texture -PythonPath $pythonPath
 ```
+
+Configure `$pythonPath` as described in the [developer guide](../../README-dev.md#python).
 
 The reference test compares every RGBA byte from Pillow's DDS reader with
 the exported PNG and checks that PNG encoding preserves the decoder's RGBA

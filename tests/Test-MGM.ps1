@@ -12,7 +12,7 @@ param([string]$MgmDirectory)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
 $project=Split-Path $PSScriptRoot -Parent
-Import-Module (Join-Path $project 'src/OpenJade.MGM.psm1')
+Import-Module (Join-Path $project 'src/ReJade.MGM.psm1')
 $run=Join-Path $project ('reports/mgm-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($run)
 $encoding=[Text.Encoding]::GetEncoding(28591)
@@ -29,7 +29,7 @@ function Assert-Throws([scriptblock]$Action,[string]$Name) {
 function Read-Fixture([string]$Text) {
     $path=Join-Path $run ([guid]::NewGuid().ToString('N')+'.mgm')
     [IO.File]::WriteAllBytes($path,$encoding.GetBytes($Text))
-    Get-OpenJadeMGM -Path $path
+    Get-ReJadeMGM -Path $path
 }
 $reference="<MATERIAL>  Glow`r`n</MATERIAL>"
 $definition='<MATERIAL><NAME>Glow</NAME><STAGE><FILE>a.dds</FILE><REGION>r</REGION><BLENDOP>add</BLENDOP></STAGE></MATERIAL>'
@@ -78,20 +78,20 @@ $bytes=Read-Fixture ('<MATERIAL>A'+[char]233+[char]0+'</MATERIAL>')
 Assert ([Convert]::ToBase64String($encoding.GetBytes($bytes.Materials[0].RawText)) -eq [Convert]::ToBase64String($bytes.Bytes)) 'Latin-1 raw mapping is byte-reversible'
 $output=Join-Path $run 'report'
 $before=(Get-FileHash -LiteralPath $d.Path).Hash
-Export-OpenJadeMGMReport -Document $d -OutputDirectory $output | Out-Null
+Export-ReJadeMGMReport -Document $d -OutputDirectory $output | Out-Null
 $csv=@(Import-Csv -LiteralPath (Join-Path $output 'materials.csv'))
 Assert ($csv.Count -eq 2 -and $csv[0].StageCount -eq '' -and $csv[1].Files -eq 'a.dds') 'Reference-first CSV preserves definition columns'
 Assert ($csv[0].RawText -ceq $r.RawText) 'CSV multiline raw round trip'
 $tree=[IO.File]::ReadAllText((Join-Path $output 'structure.txt'))
 Assert ($tree.Contains('MATERIAL_REFERENCE') -and $tree.Contains('MATERIAL_DEFINITION')) 'Readable material types'
 Assert ((Get-FileHash -LiteralPath $d.Path).Hash -eq $before) 'Report leaves source unchanged'
-Assert-Throws { Export-OpenJadeMGMReport -Document $d -OutputDirectory $output } 'Existing report refused'
-Assert-Throws { Export-OpenJadeMGMReport -Document $d -OutputDirectory (Join-Path $project 'game/forbidden') } 'Protected game report refused'
+Assert-Throws { Export-ReJadeMGMReport -Document $d -OutputDirectory $output } 'Existing report refused'
+Assert-Throws { Export-ReJadeMGMReport -Document $d -OutputDirectory (Join-Path $project 'game/forbidden') } 'Protected game report refused'
 foreach ($emptyText in @('', 'binary'+[char]0+[char]255, '<ROOT></ROOT>')) {
     $empty=Read-Fixture $emptyText
     Assert ($empty.Materials.Count -eq 0) 'No materials supported'
     $emptyOutput=Join-Path $run ([guid]::NewGuid().ToString('N'))
-    Export-OpenJadeMGMReport -Document $empty -OutputDirectory $emptyOutput | Out-Null
+    Export-ReJadeMGMReport -Document $empty -OutputDirectory $emptyOutput | Out-Null
     Assert ([IO.File]::ReadAllText((Join-Path $emptyOutput 'materials.csv')).StartsWith('"Index"')) 'Empty material table has header'
 }
 $fromCommand=& (Join-Path $project 'tools/Read-MGM.ps1') -Path $d.Path -OutputDirectory (Join-Path $run 'command')
@@ -107,7 +107,7 @@ if ($MgmDirectory) {
     }
     foreach ($file in $files) {
         $before=(Get-FileHash -LiteralPath $file.FullName).Hash
-        $real=Get-OpenJadeMGM -Path $file.FullName
+        $real=Get-ReJadeMGM -Path $file.FullName
         $sourceText=$encoding.GetString($real.Bytes)
         $valid=$true
         foreach ($node in $real.Nodes) {
@@ -126,7 +126,7 @@ if ($MgmDirectory) {
             Assert ($real.Diagnostics.Count -eq 0) "Known balanced structure: $($file.Name)"
         }
         $realOutput=Join-Path $run $file.BaseName
-        Export-OpenJadeMGMReport -Document $real -OutputDirectory $realOutput | Out-Null
+        Export-ReJadeMGMReport -Document $real -OutputDirectory $realOutput | Out-Null
         Assert (@(Import-Csv (Join-Path $realOutput 'materials.csv')).Count -eq $real.Materials.Count) "Real report material count: $($file.Name)"
         Assert ((Get-FileHash -LiteralPath $file.FullName).Hash -eq $before) "Real source unchanged: $($file.Name)"
         $realResults+=$real.Summary

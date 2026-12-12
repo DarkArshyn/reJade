@@ -63,7 +63,7 @@ class OptionsWindow:
         self.model=EffectsModel(self.data['groups'])
         self.on_close=on_close
         self.window=tk.Toplevel(parent)
-        self.window.title('OpenJade - Options research')
+        self.window.title('reJade - Options research')
         self.window.geometry('800x600')
         self.window.resizable(False,False)
         self.window.transient(parent)

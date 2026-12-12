@@ -49,7 +49,7 @@ try {
     $env:JAVA_HOME=$jdk
     $env:GHIDRA_HEADLESS_MAXMEM='2G'
     $env:GHIDRA_HEADLESS_JAVA_OPTIONS='-Djava.awt.headless=true'
-    & $launcher $root CameraResearch -import $snapshot -analysisTimeoutPerFile 300 -max-cpu 2 -scriptPath (Join-Path $PSScriptRoot 'ghidra') -postScript OpenJadeCameraEntryPoints.java (Join-Path $root 'evidence') -log (Join-Path $root 'analysis.log') -scriptlog (Join-Path $root 'script.log')
+    & $launcher $root CameraResearch -import $snapshot -analysisTimeoutPerFile 300 -max-cpu 2 -scriptPath (Join-Path $PSScriptRoot 'ghidra') -postScript ReJadeCameraEntryPoints.java (Join-Path $root 'evidence') -log (Join-Path $root 'analysis.log') -scriptlog (Join-Path $root 'script.log')
     if($LASTEXITCODE -ne 0){throw 'Ghidra analysis failed.'}
     $evidence=Join-Path $root 'evidence/entry-points.txt'
     if(-not (Test-Path -LiteralPath $evidence)){throw 'Ghidra did not produce entry-point evidence; inspect the logs.'}

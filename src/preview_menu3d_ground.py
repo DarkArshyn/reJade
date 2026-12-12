@@ -49,7 +49,7 @@ def export(source,out):
                   interpretation='Candidate triangle list, validated on one record only; no material or UV interpretation')
     out.mkdir(parents=True,exist_ok=False)
     (out/'ground.json').write_text(json.dumps(result,indent=2),encoding='utf8')
-    lines=['# OpenJade research hypothesis: local-space ground, untextured',
+    lines=['# reJade research hypothesis: local-space ground, untextured',
            '# Two candidate triangles; no verified world transform or material']
     lines+=['v '+' '.join(format(x,'.9g') for x in v) for v in result['vertices']]
     lines+=['f '+' '.join(str(i+1) for i in t) for t in result['triangles']]

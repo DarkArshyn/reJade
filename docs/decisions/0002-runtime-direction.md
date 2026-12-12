@@ -1,6 +1,9 @@
 # Architecture direction and evidence-driven roadmap
 
-Date: 2026-11-29. Code baseline: `fde2cd2`. Status: owner-authorized principles and proposed migration; **not an implemented redesign**.
+Initial architecture decision: 2026-11-29.
+Last documentation review: 2026-12-12.
+
+Code baseline: `fde2cd2`. Status: owner-authorized principles and proposed migration; **not an implemented redesign**.
 
 This is the canonical planning document. The [developer guide](../../README-dev.md) owns commands and current workflows; the [engine guide](../../engine/README.md) owns current runtime usage; [observations](../observations/) own dated experimental evidence. This document separates today's architecture from proposed responsibilities and acceptance gates. No dates or completion percentages are forecast.
 
@@ -45,7 +48,7 @@ These are maintainability risks inferred from the inspected code, not demonstrat
 
 ## Environment and loading boundary
 
-The owner's reference inputs are GOG files extracted with innoextract into `C:\OpenJade\game\TSoT-GOG`, **not a conventional Windows installation**. The inspected directory contains `prince.bf`, `POPData.BF`, `POP.EXE`, `PrinceOfPersia.EXE`, `Sound/`, `Video/`, support directories and additional extracted content. Presence of these files does not establish an installed, runnable game or registry entries.
+The reference inputs are GOG files extracted with innoextract into the local `game/TSoT-GOG/` directory, **not a conventional Windows installation**. The inspected directory contains `prince.bf`, `POPData.BF`, `POP.EXE`, `PrinceOfPersia.EXE`, `Sound/`, `Video/`, support directories and additional extracted content. Presence of these files does not establish an installed, runnable game or registry entries.
 
 Current previews consume prepared packages. Future native loading should accept a configurable, platform-independent data root, discover/validate the required files and report missing or unsupported inputs. Do not hard-code this local path, require registry discovery, flatten/rewrite the source tree or write caches/profiles beside original files. Extracting a GOG installer remains distinct from manually extracting/converting Jade resources; the native-loading goal removes the latter requirement.
 
@@ -75,7 +78,7 @@ These are responsibilities, not final Rust types, crate names or a new serialize
 | Live instances | Transforms, animation cursors, controller state, collision masks, particle state, event queues | Two instances share definitions without sharing mutable controller state |
 | Render snapshot | Camera, draw data, material state and current deformations | Fixed simulation state renders repeatedly without advancing simulation |
 | GPU realization | Vulkan buffers/images/descriptors, upload lifetimes, synchronization | Recreating a swapchain does not reload original resources or reset gameplay state |
-| Research interchange | Existing .ojscene/.ojui and sidecars | Old comparison packages remain usable during migration |
+| Research interchange | Current `.rjscene` / `.rjui` packages and associated sidecars | Preserve supported historical `.ojscene` / `.ojui` packages for compatibility and regression testing during the transition toward native resource loading |
 | Optional cache | Regenerable decoded/derived data keyed by source identity, decoder/schema version and options | Cache deletion does not change behavior; stale cache is rejected/rebuilt |
 
 Resource identity must include sufficient archive/edition context; a numeric key alone must not silently alias a resource from another title. Reference resolution needs explicit missing/cyclic/unsupported outcomes. Exact handle representation, cache schema and load/unload policy remain open.
@@ -104,7 +107,7 @@ Steps 2-4 and 5 can progress independently where their contracts are verified. N
 | jade-platform | Platform concerns already exist in viewer/backend. A separate crate is optional, not a portability prerequisite. |
 | jade-audio | Needed functionality eventually; implementation/library selection requires a separate proposal and supported-resource evidence. |
 | jade-games | Isolate TSoT behavior conceptually first; do not introduce multigame dispatch or wrappers without a second verified use case. |
-| jade-viewer / openjade | Keep viewer as diagnostics. A separate executable becomes useful once a reusable loading/runtime path exists, not before. |
+| `jade-viewer` / future `rejade` executable | Keep the existing viewer as a diagnostic application. A separate runtime executable becomes useful once a reusable loading/runtime path exists, not before. |
 | ECS, physics engine, new scripting language | Deferred: none is required by current evidence; substituting an off-the-shelf solver could lose native behavior. |
 
 The proposed eleven-component layout is therefore not adopted mechanically. No new crate, dependency, runtime behavior or Cargo change is authorized by this documentation mission.
@@ -122,7 +125,7 @@ Understanding and reimplementation remain two parallel tracks in every phase. Ea
 | 4: Complete TSoT (P5) | Validated area loading and reusable resource/runtime mechanisms | Declaring completion from menu or one level | Track required traversal, combat, time powers, characters, interactions, saves, localized audio/BIK and progression. Validate a reproducible full progression plus save/load, language and regression scenarios before claiming completion. |
 | 5: Other Jade games (P6) | Mature TSoT path and independently documented version differences | Treating archive version as game compatibility | For each title, validate archive and resource variants separately, identify shared code versus adaptations, then demonstrate an explicit scene/behavior milestone. No compatibility claim from an archive open alone. |
 
-BIG v34 (BG&E), v37 (TSoT) and v38 (WW/T2T) are version distinctions supplied by the owner's research direction. The inspected [current reader](../../src/OpenJade.Big.psm1) accepts only little-endian v37; [format notes](../formats/BIG.md) delimit that support. This mission does not independently validate v34/v38 resources or those title mappings. A shared v38 header never proves shared animation/material/gameplay formats.
+BIG v34 (BG&E), v37 (TSoT) and v38 (WW/T2T) are version distinctions supplied by the owner's research direction. The inspected [current reader](../../src/ReJade.BIG.psm1) accepts only little-endian v37; [format notes](../formats/BIG.md) delimit that support. This mission does not independently validate v34/v38 resources or those title mappings. A shared v38 header never proves shared animation/material/gameplay formats.
 
 Cross-cutting gates: retain documented Windows/Linux/macOS checks; exercise long sessions, repeated transitions, resizing and CPU/GPU/presentation timings; verify all menus, setting confirmation/revert/defaults and profiles at multiple resolutions. Uncropped 16:9 composition and refresh-independent behavior are acceptance targets, not completed support. Audio/theme/UI sounds and language-dependent BIK playback need their own decoding, looping, volume and sequence evidence. They remain behind immediate Prince/collision research.
 

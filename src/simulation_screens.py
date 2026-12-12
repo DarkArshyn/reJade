@@ -5,7 +5,6 @@ simulation baselines based on visible selections, not verified factory defaults.
 """
 from copy import deepcopy
 from pathlib import Path
-import json
 from PIL import Image
 from menu_scene import Scene
 
@@ -48,12 +47,23 @@ class Model:
     def scroll(self,delta):self.offset=max(0,min(len(ACTIONS)-6,self.offset+delta))
 
 
+DEFAULT_ASSET_ROOT = Path(__file__).resolve().parents[1] / 'reports/POPData-extracted/menu'
+
+
+def menu_asset_root(asset_root=None):
+    root = DEFAULT_ASSET_ROOT if asset_root is None else Path(asset_root).resolve()
+    for entry in ('pop4common.mgm', 'texture/shmuecopy.dds',
+                  'texture/officialcursor_alpha2_desaturated.dds', 'texture/pop.dds'):
+        if not (root / entry).is_file():
+            raise FileNotFoundError(f'Invalid menu asset root, missing {root / entry}. Set --asset-root.')
+    return root
+
+
 class Screens:
-    def __init__(self,report):
+    def __init__(self,report,*,asset_root=None):
+        self.assets = menu_asset_root(asset_root)
         self.report=Path(report);self.scene=Scene(self.report/'menus-assets')
         self.font=next(iter(self.scene.fonts.values()))
-        experiment=json.loads((self.report/'experiment.json').read_text(encoding='utf-8-sig'))
-        self.assets=Path(next(i['Path'] for i in experiment['Inputs'] if Path(i['Path']).name.lower()=='pop4common.mgm')).parent
         self.textures={}
         panel=self.texture('shmuecopy.dds')
         self.panel=panel.crop(panel.getchannel('A').getbbox())
@@ -192,16 +202,16 @@ class Screens:
 
 
 class CompleteSimulation:
-    def __init__(self,root,report,settings_bridge=None):
+    def __init__(self,root,report,settings_bridge=None,*,asset_root=None):
         import tkinter as tk
-        self.root=root;self.screens=Screens(report);self.model=Model()
+        self.root=root;self.screens=Screens(report,asset_root=asset_root);self.model=Model()
         self.settings_bridge=settings_bridge
         if settings_bridge:
             self.model.settings['graphics'][1]=f'{settings_bridge.saved/100:.2f}'
             self.model.save()
         self.page='create';self.modal=None;self.editing=None;self.typed='';self.hover=None
         self.focus=0;self.pressed=None;self.drag=None;self.mouse=None;self.closed=False
-        root.title('OpenJade - menu simulation');root.resizable(False,False)
+        root.title('reJade - menu simulation');root.resizable(False,False)
         self.canvas=tk.Canvas(root,width=800,height=600,highlightthickness=0,cursor='none');self.canvas.pack()
         self.status=tk.StringVar(value='Session-only simulation. Defaults are research baselines; the 3D background is not rendered.')
         tk.Label(root,textvariable=self.status,wraplength=790).pack()

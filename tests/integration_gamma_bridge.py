@@ -1,10 +1,12 @@
 """Exercise real Python handlers and observe the native settings consumer."""
 from pathlib import Path
-import sys,subprocess,time,json,tkinter as tk
+import sys,subprocess,time,json,uuid,tkinter as tk
 root=Path(__file__).resolve().parents[1];sys.path.insert(0,str(root/'src'))
 from graphics_settings import SettingsBridge,parse
 from simulation_screens import CompleteSimulation
-folder=root/'reports/engine-gamma-20261028';path=folder/'menu.ojsettings'
+folder=root/'reports'/f'rejade-gamma-integration-{uuid.uuid4().hex}'
+folder.mkdir(parents=True,exist_ok=False)
+path=folder/'menu.rjsettings'
 bridge=SettingsBridge(path);bridge.publish(0,0)
 window=tk.Tk();window.withdraw()
 sim=CompleteSimulation(window,root/'reports/menu-effects-fix-8796132f9b234657a4a88218be9cb644',bridge)

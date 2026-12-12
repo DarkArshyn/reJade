@@ -32,7 +32,7 @@ def prepare(sources,capture,output):
             if not fixed:
                 for n in normal_cache[item['mesh']][vid]:record+=struct.pack('<3f',*n)
             records.append(record)
-    blob=b'OJALIT01'+struct.pack('<I31f',len(records),*values)+b''.join(records)
+    blob=b'RJALIT01'+struct.pack('<I31f',len(records),*values)+b''.join(records)
     (output/'prince.actorlight').write_bytes(blob)
     return dict(parameters='Frozen native light parameters transformed into actor coordinates; normals and positions update at runtime.',vertices=len(records),fixed_material_vertices=sum(struct.unpack_from('<I',x)[0]==0 for x in records))
 

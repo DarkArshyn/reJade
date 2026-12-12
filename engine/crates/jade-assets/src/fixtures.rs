@@ -63,7 +63,7 @@ pub(crate) fn decode(
     vertices: &[f32],
     existing: &[PalmVertex],
 ) -> io::Result<Vec<PalmVertex>> {
-    if bytes.len() < 44 || &bytes[..8] != b"OJFIX001" {
+    if bytes.len() < 44 || !matches!(&bytes[..8], b"OJFIX001" | b"RJFIX001") {
         return Err(invalid("Invalid fixture header"));
     }
     let count = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
@@ -124,7 +124,7 @@ mod tests {
     }
     #[test]
     fn rejects_truncated_and_duplicate_vertices() {
-        let mut b = b"OJFIX001".to_vec();
+        let mut b = b"RJFIX001".to_vec();
         b.extend(2u32.to_le_bytes());
         b.extend([0u8; 32 + 112]);
         assert!(decode(&b, &[0.; 9], &[]).is_err());
@@ -139,8 +139,8 @@ mod tests {
     #[test]
     #[ignore = "Requires the local hangfire capture and prepared scene"]
     fn native_fixture_chain() {
-        let scene = std::path::PathBuf::from(std::env::var("OPENJADE_FIXTURE_SCENE").unwrap());
-        let capture = std::fs::read(std::env::var("OPENJADE_FIXTURE_CAPTURE").unwrap()).unwrap();
+        let scene = std::path::PathBuf::from(std::env::var("REJADE_FIXTURE_SCENE").unwrap());
+        let capture = std::fs::read(std::env::var("REJADE_FIXTURE_CAPTURE").unwrap()).unwrap();
         let mesh = std::fs::read(scene.with_file_name("fixture-native-mesh.bin")).unwrap();
         let mut scene = crate::Scene::load(&scene).unwrap();
         let f = |b: &[u8], at: usize| f32::from_le_bytes(b[at..at + 4].try_into().unwrap());
@@ -190,7 +190,7 @@ mod tests {
     #[test]
     #[ignore = "Requires local GOG modifier startup and clock events"]
     fn native_fixture_clock() {
-        let data = std::fs::read(std::env::var("OPENJADE_FIXTURE_CLOCK").unwrap()).unwrap();
+        let data = std::fs::read(std::env::var("REJADE_FIXTURE_CLOCK").unwrap()).unwrap();
         assert!(!data.is_empty() && data.len().is_multiple_of(36));
         let mut phases = std::collections::HashMap::<u32, (f32, u32, usize)>::new();
         for row in data.as_chunks::<36>().0 {

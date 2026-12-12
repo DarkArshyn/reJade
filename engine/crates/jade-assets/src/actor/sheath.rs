@@ -47,7 +47,7 @@ pub(super) struct State {
 }
 impl Sheath {
     pub fn decode(data: &[u8], bones: usize) -> io::Result<Self> {
-        if data.len() != 144 || &data[..8] != b"OJSHT001" {
+        if data.len() != 144 || !matches!(&data[..8], b"OJSHT001" | b"RJSHT001") {
             return Err(invalid("Invalid sheath sidecar"));
         }
         let mut r = Reader { data, at: 8 };
@@ -169,7 +169,7 @@ impl Sheath {
 mod tests {
     use super::*;
     fn fixture() -> Vec<u8> {
-        let mut data = b"OJSHT001".to_vec();
+        let mut data = b"RJSHT001".to_vec();
         data.extend(0u32.to_le_bytes());
         for value in [1f32, 0.5, 0.5, 0., 0., -10., 1., 0., 0.] {
             data.extend(value.to_le_bytes());

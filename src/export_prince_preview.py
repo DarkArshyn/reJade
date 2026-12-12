@@ -123,7 +123,7 @@ def export(sources,capture,output,yaw=0.):
     pixels=np.zeros((len(textures),height,width,4),dtype=np.uint8);sizes=[]
     for key,layer in textures.items():
         image=texture_cache[key];h,w=image.shape[:2];pixels[layer,:h,:w]=image;sizes.append((w,h))
-    blob=bytearray(b'OJSCN003')+struct.pack('<4I13f',len(vertices),width,height,len(textures),*camera)
+    blob=bytearray(b'RJSCN003')+struct.pack('<4I13f',len(vertices),width,height,len(textures),*camera)
     blob+=array.tobytes()+pixels.tobytes()+struct.pack('<I',len(draws))
     for first,count,blend,write,params in draws:blob+=struct.pack('<4I8f',first,count,blend,write,*params)
     for w,h in sizes:blob+=struct.pack('<2I',w,h)
@@ -139,7 +139,7 @@ def export(sources,capture,output,yaw=0.):
                     'Base texture levels only; no menu fog, scene integration or native camera in this close-up.',
                     'No full-character native pixel comparison yet; alpha-test state and reflection fidelity remain to be verified.'])
     output.mkdir(parents=True)
-    (output/'prince.ojscene').write_bytes(blob)
+    (output/'prince.rjscene').write_bytes(blob)
     for k,a in texture_cache.items():Image.fromarray(a).save(output/f'texture-{k:08X}.png')
     (output/'manifest.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
     return report

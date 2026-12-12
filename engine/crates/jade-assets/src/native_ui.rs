@@ -236,9 +236,9 @@ impl NativeMenu {
         }
         let mut r = Reader(bytes);
         let magic = r.take(8)?;
-        let v4 = magic == b"OJUI0004";
-        let v3 = v4 || magic == b"OJUI0003";
-        if !v3 && magic != b"OJUI0002" {
+        let v4 = matches!(magic, b"OJUI0004" | b"RJUI0004");
+        let v3 = v4 || matches!(magic, b"OJUI0003" | b"RJUI0003");
+        if !v3 && !matches!(magic, b"OJUI0002" | b"RJUI0002") {
             return Err(bad());
         }
         let layers = r.word()?;
@@ -971,8 +971,8 @@ impl NativeMenu {
                     "Game options have been modified.",
                     "Would you like to keep these changes?",
                 ],
-                1 => ["Do you really want to quit", "the OpenJade preview?"],
-                _ => ["Delete this OpenJade profile?", ""],
+                1 => ["Do you really want to quit", "the reJade preview?"],
+                _ => ["Delete this reJade profile?", ""],
             };
             for (i, s) in lines.iter().enumerate() {
                 self.text_at(
@@ -1399,7 +1399,7 @@ impl NativeMenu {
                 }
                 Page::Credits => {
                     self.text_at(
-                        "OpenJade - independent research preview",
+                        "reJade - independent research preview",
                         400.,
                         260.,
                         18.,
@@ -1484,7 +1484,7 @@ impl NativeMenu {
     }
     pub fn state_text(&self) -> String {
         let mut lines = vec![
-            "OJMNU001".to_owned(),
+            "RJMNU001".to_owned(),
             self.saved
                 .values
                 .iter()
@@ -1504,7 +1504,7 @@ impl NativeMenu {
             return Err(bad());
         }
         let mut lines = text.lines();
-        if lines.next() != Some("OJMNU001") {
+        if !matches!(lines.next(), Some("OJMNU001") | Some("RJMNU001")) {
             return Err(bad());
         }
         let vals = lines
@@ -1620,7 +1620,7 @@ mod tests {
         .map(str::to_owned)
         .chain((32..127).map(|i| format!("c{i}")))
         .collect();
-        let mut b = b"OJUI0002".to_vec();
+        let mut b = b"RJUI0002".to_vec();
         b.extend(1u32.to_le_bytes());
         b.extend(18f32.to_le_bytes());
         b.extend((names.len() as u32).to_le_bytes());
@@ -1644,6 +1644,28 @@ mod tests {
         (b, scene)
     }
     #[test]
+    fn legacy_and_rejade_menu_state_restore_identically() {
+        let original = menu();
+        let current = original.state_text();
+
+        assert!(current.starts_with("RJMNU001\n"));
+
+        let legacy = current.replacen("RJMNU001", "OJMNU001", 1);
+
+        let mut a = menu();
+        let mut b = menu();
+
+        a.restore(&legacy).unwrap();
+        b.restore(&current).unwrap();
+
+        assert_eq!(a.state_text(), b.state_text());
+        assert_eq!(a.state_text(), current);
+
+        let invalid = current.replacen("RJMNU001", "RJMNU002", 1);
+        assert!(b.restore(&invalid).is_err());
+        assert_eq!(b.state_text(), current);
+    }
+    #[test]
     fn version_three_preserves_wide_texture_rows_and_rejects_bad_dimensions() {
         let (old, mut scene) = fixture();
         scene.pixels.resize(512 * 512 * 4, 0);
@@ -1651,7 +1673,7 @@ mod tests {
         let _ = r.word().unwrap();
         let font = r.float().unwrap();
         let count = r.word().unwrap();
-        let mut b = b"OJUI0003".to_vec();
+        let mut b = b"RJUI0003".to_vec();
         b.extend(2u32.to_le_bytes());
         b.extend(font.to_le_bytes());
         b.extend(count.to_le_bytes());
@@ -1840,8 +1862,12 @@ mod tests {
         assert_eq!(reloaded.settings.keys[0], "W");
         assert_eq!(reloaded.page, Page::Main);
         let old = reloaded.state_text();
+        let changed = saved.replace("Prince", "Other") + "unexpected\n";
+        assert!(reloaded.restore(&changed).is_err());
+        assert_eq!(old, reloaded.state_text());
+        assert_eq!(reloaded.settings.keys[0], "W");
         assert!(reloaded
-            .restore(&saved.replace("OJMNU001", "not ours"))
+            .restore(&saved.replacen("RJMNU001", "not ours", 1))
             .is_err());
         assert_eq!(old, reloaded.state_text());
         m.perform(Action::Route(Page::Profiles));

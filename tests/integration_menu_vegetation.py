@@ -12,7 +12,7 @@ CONTROL=np.dtype([("index","<u4"),("quarter","<u4"),("values","<f4",(9,))])
 
 def scene_data(path):
     raw=path.read_bytes()
-    if raw[:8]!=b"OJSCN005":
+    if raw[:8] not in (b"OJSCN005",b"RJSCN005"):
         raise ValueError("Expected an animated scene")
     n,w,h,l=struct.unpack_from("<4I",raw,8)
     vertices=np.frombuffer(raw,"<f4",n*9,76).reshape(n,9)

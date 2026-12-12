@@ -18,7 +18,7 @@ pub fn probe(require_validation: bool) -> Result<ProbeReport, String> {
     if require_validation && !available {
         return Err("Requested VK_LAYER_KHRONOS_validation is unavailable".into());
     }
-    let name = CString::new("OpenJade Vulkan probe").unwrap();
+    let name = CString::new("reJade Vulkan probe").unwrap();
     let app = vk::ApplicationInfo::default()
         .application_name(&name)
         .engine_name(&name)

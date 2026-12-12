@@ -1,9 +1,46 @@
 """Behavior and rendering checks for the screenshot-driven simulation."""
 import sys
 import unittest
+import tempfile
+from unittest.mock import patch
+from PIL import Image
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
 from simulation_screens import Model,BASELINE,ACTIONS,Screens
+
+
+class AssetRootTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.report = Path(folder.name)
+        self.root = self.report / 'chosen'
+        (self.root / 'texture').mkdir(parents=True)
+        (self.root / 'pop4common.mgm').touch()
+        for name in ('shmuecopy', 'officialcursor_alpha2_desaturated', 'pop'):
+            Image.new('RGBA', (2, 2), 'red').save(self.root / 'texture' / (name + '.dds'))
+        (self.report / 'experiment.json').write_text(
+            '{"Inputs":[{"Path":"C:/OpenJade/other/pop4common.mgm"}]}')
+
+    def test_explicit_root_overrides_report_and_default(self):
+        with patch('simulation_screens.Scene') as scene:
+            scene.return_value.fonts = {'font': object()}
+            screens = Screens(self.report, asset_root=self.root)
+            self.assertEqual(screens.assets, self.root.resolve())
+            self.assertEqual(screens.logo.getpixel((0, 0)), (255, 0, 0, 255))
+
+    def test_default_does_not_follow_report(self):
+        with patch('simulation_screens.DEFAULT_ASSET_ROOT', self.report / 'missing'):
+            with self.assertRaisesRegex(FileNotFoundError, 'missing.*pop4common'):
+                Screens(self.report)
+
+    def test_invalid_explicit_root_never_falls_back(self):
+        with patch('simulation_screens.DEFAULT_ASSET_ROOT', self.root):
+            with self.assertRaisesRegex(FileNotFoundError, '--asset-root'):
+                Screens(self.report, asset_root=self.report / 'missing')
+            (self.root / 'texture/pop.dds').unlink()
+            with self.assertRaisesRegex(FileNotFoundError, 'pop.dds'):
+                Screens(self.report, asset_root=self.root)
 
 
 class ModelTests(unittest.TestCase):

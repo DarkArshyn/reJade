@@ -15,21 +15,21 @@ pub(super) struct Timing {
 }
 impl Timing {
     pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
-        let limit = std::env::var("OPENJADE_PROFILE_FRAMES")
+        let limit = std::env::var("REJADE_PROFILE_FRAMES")
             .ok()
             .map(|s| s.parse::<usize>())
             .transpose()?
             .unwrap_or(0);
         if limit != 0 && !(60..=6000).contains(&limit) {
-            return Err("OPENJADE_PROFILE_FRAMES must be 60..6000".into());
+            return Err("REJADE_PROFILE_FRAMES must be 60..6000".into());
         }
-        let vsync = match std::env::var("OPENJADE_PROFILE_PRESENT").ok().as_deref() {
+        let vsync = match std::env::var("REJADE_PROFILE_PRESENT").ok().as_deref() {
             None => None,
             Some("fifo") if limit > 0 => Some(true),
             Some("immediate") if limit > 0 => Some(false),
             _ => {
                 return Err(
-                    "OPENJADE_PROFILE_PRESENT requires profiling and fifo or immediate".into(),
+                    "REJADE_PROFILE_PRESENT requires profiling and fifo or immediate".into(),
                 )
             }
         };

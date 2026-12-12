@@ -46,9 +46,9 @@ impl ApplicationHandler for App {
                 event_loop.create_window(
                     winit::window::Window::default_attributes()
                         .with_title(if self.scene.is_some() {
-                            "OpenJade - decoded menu geometry"
+                            "reJade - decoded menu geometry"
                         } else {
-                            "OpenJade - Vulkan textured panel"
+                            "reJade - Vulkan textured panel"
                         })
                         .with_inner_size(PhysicalSize::new(800, 600)),
                 )?,
@@ -418,7 +418,7 @@ impl ApplicationHandler for App {
                         if !self.smoke {
                             if let Some(path) = &self.native_state {
                                 if let Err(e) = save_native_state(path, &menu.state_text()) {
-                                    menu.error = format!("Cannot save OpenJade settings: {e}");
+                                    menu.error = format!("Cannot save reJade settings: {e}");
                                     eprintln!("{}", menu.error);
                                 }
                             }
@@ -770,7 +770,10 @@ fn main() -> std::process::ExitCode {
             use std::io::Read;
             let mut magic = [0; 8];
             std::fs::File::open(&path)?.read_exact(&mut magic)?;
-            Ok(&magic == b"OJUI0002" || &magic == b"OJUI0003" || &magic == b"OJUI0004")
+            Ok(matches!(
+                &magic,
+                b"OJUI0002" | b"RJUI0002" | b"OJUI0003" | b"RJUI0003" | b"OJUI0004" | b"RJUI0004"
+            ))
         })();
         if matches!(is_native, Ok(true)) {
             if settings_path.is_some() {
@@ -779,15 +782,11 @@ fn main() -> std::process::ExitCode {
             }
             match NativeMenu::load(std::path::Path::new(&path), scene.as_mut().unwrap()) {
                 Ok(mut menu) => {
-                    let state = std::path::Path::new(&path).with_extension("ojmenu");
-                    if state.exists() {
-                        match load_native_state(&state).and_then(|s| menu.restore(&s)) {
-                            Ok(()) => {}
-                            Err(e) => {
-                                eprintln!("Native menu state: {e}");
-                                return std::process::ExitCode::FAILURE;
-                            }
-                        }
+                    let (state, legacy_state) = native_state_paths(std::path::Path::new(&path));
+                    if let Err(e) = restore_native_state(&state, &legacy_state, |s| menu.restore(s))
+                    {
+                        eprintln!("Native menu state: {e}");
+                        return std::process::ExitCode::FAILURE;
                     }
                     if let Some(gamma) = gamma {
                         menu.settings.values[1] = gamma as usize;
@@ -868,27 +867,68 @@ fn main() -> std::process::ExitCode {
     }
 }
 
+fn native_state_paths(bundle: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
+    (
+        bundle.with_extension("rjmenu"),
+        bundle.with_extension("ojmenu"),
+    )
+}
+
+// Only a missing directory entry permits fallback. A broken link is an error.
+fn profile_present(path: &std::path::Path) -> std::io::Result<bool> {
+    match path.symlink_metadata() {
+        Ok(meta) if meta.is_file() => Ok(true),
+        Ok(_) => Err(std::io::Error::other("Expected a regular menu profile")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+fn restore_native_state(
+    current: &std::path::Path,
+    legacy: &std::path::Path,
+    restore: impl FnOnce(&str) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    for path in [current, legacy] {
+        if profile_present(path)? {
+            return restore(&load_native_state(path)?);
+        }
+    }
+    Ok(())
+}
+
+fn protected_path(path: &std::path::Path) -> bool {
+    path.components().any(|c| {
+        let name = c.as_os_str();
+        name.eq_ignore_ascii_case("game") || name.eq_ignore_ascii_case("profiles")
+    })
+}
+
 fn save_native_state(path: &std::path::Path, text: &str) -> std::io::Result<()> {
     use std::io::{Read, Write};
-    if path.extension().and_then(|s| s.to_str()) != Some("ojmenu")
-        || path.components().any(|c| {
-            c.as_os_str().to_str().is_some_and(|s| {
-                s.eq_ignore_ascii_case("game") || s.eq_ignore_ascii_case("profiles")
-            })
-        })
-    {
+    if path.extension().and_then(|s| s.to_str()) != Some("rjmenu") || protected_path(path) {
         return Err(std::io::Error::other(
-            "State must be an OpenJade .ojmenu file outside game data",
+            "Invalid or protected menu profile path",
         ));
     }
-    if path.exists() {
+    // Resolve the existing directory even on the first save.
+    let parent = path.parent().unwrap().join(".").canonicalize()?;
+    if protected_path(&parent) {
+        return Err(std::io::Error::other("Protected menu profile directory"));
+    }
+    let resolved = parent.join(path.file_name().unwrap());
+    let path = resolved.as_path();
+    if profile_present(path)? {
         let mut magic = [0; 8];
         std::fs::File::open(path)?.read_exact(&mut magic)?;
-        if &magic != b"OJMNU001" {
+        if !matches!(&magic, b"OJMNU001" | b"RJMNU001") {
             return Err(std::io::Error::other("Refusing to replace unrelated data"));
         }
     }
-    let tmp = path.with_extension(format!("ojmenu.{}.tmp", std::process::id()));
+    let tmp = path.with_extension(format!("rjmenu.{}.tmp", std::process::id()));
+    if text.len() > 8192 || !text.is_ascii() || text.lines().next() != Some("RJMNU001") {
+        return Err(std::io::Error::other("Invalid reJade state output"));
+    }
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -925,22 +965,143 @@ mod state_file_tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "openjade-state-test-{}-{stamp}",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("rejade-state-test-{}-{stamp}", std::process::id()));
         std::fs::create_dir(&path).unwrap();
         path
     }
     #[test]
+    fn startup_selects_current_then_legacy_only_on_absence() {
+        let dir = folder();
+        let (current, legacy) = native_state_paths(&dir.join("menu.rjui"));
+        let read = || {
+            let mut selected = String::new();
+            restore_native_state(&current, &legacy, |s| {
+                selected = s.to_owned();
+                Ok(())
+            })?;
+            Ok::<_, std::io::Error>(selected)
+        };
+        assert_eq!(read().unwrap(), "");
+        std::fs::write(&legacy, "OJMNU001\nold").unwrap();
+        assert_eq!(read().unwrap(), "OJMNU001\nold");
+        save_native_state(&current, "RJMNU001\nnew").unwrap();
+        assert_eq!(read().unwrap(), "RJMNU001\nnew");
+        assert_eq!(std::fs::read_to_string(&legacy).unwrap(), "OJMNU001\nold");
+        std::fs::remove_file(&legacy).unwrap();
+        assert_eq!(read().unwrap(), "RJMNU001\nnew");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn selected_profile_errors_are_terminal() {
+        let dir = folder();
+        let (current, legacy) = native_state_paths(&dir.join("menu.rjui"));
+        let read = || restore_native_state(&current, &legacy, |_| Ok(()));
+        std::fs::write(&legacy, [0xff]).unwrap();
+        assert!(read().is_err());
+        std::fs::write(&legacy, "OJMNU001\n").unwrap();
+        std::fs::write(&current, [0xff]).unwrap();
+        assert!(read().is_err());
+        std::fs::write(&current, "bad").unwrap();
+        assert!(restore_native_state(&current, &legacy, |s| {
+            assert_eq!(s, "bad");
+            Err(std::io::Error::other("Invalid settings"))
+        })
+        .is_err());
+        std::fs::remove_file(&current).unwrap();
+        std::fs::create_dir(&current).unwrap();
+        assert!(read().is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn locked_current_profile_does_not_fall_back() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = folder();
+        let (current, legacy) = native_state_paths(&dir.join("menu.rjui"));
+        std::fs::write(&legacy, "OJMNU001\n").unwrap();
+        std::fs::write(&current, "RJMNU001\n").unwrap();
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&current)
+            .unwrap();
+        assert!(restore_native_state(&current, &legacy, |_| Ok(())).is_err());
+        drop(lock);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn dangling_profile_does_not_fall_back() {
+        let dir = folder();
+        let (current, legacy) = native_state_paths(&dir.join("menu.rjui"));
+        std::fs::write(&legacy, "OJMNU001\n").unwrap();
+        std::os::unix::fs::symlink(dir.join("missing"), &current).unwrap();
+        assert!(restore_native_state(&current, &legacy, |_| Ok(())).is_err());
+        assert!(save_native_state(&current, "RJMNU001\n").is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn protected_directories_and_aliases_are_rejected() {
+        let dir = folder();
+        for name in ["GaMe", "PROFILES"] {
+            let target = dir.join(name);
+            std::fs::create_dir(&target).unwrap();
+            assert!(save_native_state(&target.join("test.rjmenu"), "RJMNU001\n").is_err());
+        }
+        let target = dir.join("GaMe");
+        let alias = dir.join("alias");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&target, &alias).unwrap();
+        #[cfg(windows)]
+        assert!(std::process::Command::new("cmd.exe")
+            .current_dir(&dir)
+            .args(["/d", "/c", "mklink", "/J", "alias", "GaMe"])
+            .status()
+            .unwrap()
+            .success());
+        assert_eq!(
+            alias.canonicalize().unwrap(),
+            target.canonicalize().unwrap()
+        );
+        assert!(save_native_state(&alias.join("test.rjmenu"), "RJMNU001\n").is_err());
+        assert!(!target.join("test.rjmenu").exists());
+        #[cfg(windows)]
+        std::fs::remove_dir(&alias).unwrap();
+        #[cfg(unix)]
+        std::fs::remove_file(&alias).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn legacy_state_is_not_overwritten() {
+        let dir = folder();
+        let bundle = dir.join("menu.ojui");
+        let (current, legacy) = native_state_paths(&bundle);
+        let original = "OJMNU001\nlegacy\n";
+        std::fs::write(&legacy, original).unwrap();
+        assert_eq!(load_native_state(&legacy).unwrap(), original);
+        save_native_state(&current, "RJMNU001\ncurrent\n").unwrap();
+        assert_eq!(load_native_state(&current).unwrap(), "RJMNU001\ncurrent\n");
+        assert_eq!(std::fs::read_to_string(&legacy).unwrap(), original);
+        assert!(save_native_state(&legacy, "RJMNU001\n").is_err());
+        assert_eq!(std::fs::read_to_string(&legacy).unwrap(), original);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
     fn replaces_only_owned_state_and_reloads() {
         let dir = folder();
-        let path = dir.join("test.ojmenu");
-        save_native_state(&path, "OJMNU001\nfirst\n").unwrap();
-        save_native_state(&path, "OJMNU001\nsecond\n").unwrap();
-        assert_eq!(load_native_state(&path).unwrap(), "OJMNU001\nsecond\n");
+        let path = dir.join("test.rjmenu");
+        save_native_state(&path, "RJMNU001\nfirst\n").unwrap();
+        save_native_state(&path, "RJMNU001\nsecond\n").unwrap();
+        assert_eq!(load_native_state(&path).unwrap(), "RJMNU001\nsecond\n");
         std::fs::write(&path, "unrelated data").unwrap();
-        assert!(save_native_state(&path, "OJMNU001\n").is_err());
+        assert!(save_native_state(&path, "RJMNU001\n").is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "unrelated data");
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(dir).unwrap();
@@ -948,15 +1109,33 @@ mod state_file_tests {
     #[test]
     fn rejects_oversize_state_and_does_not_remove_foreign_temp() {
         let dir = folder();
-        let path = dir.join("test.ojmenu");
+        let path = dir.join("test.rjmenu");
         std::fs::write(&path, vec![b'x'; 8193]).unwrap();
         assert!(load_native_state(&path).is_err());
         std::fs::remove_file(&path).unwrap();
-        let temp = path.with_extension(format!("ojmenu.{}.tmp", std::process::id()));
+        let temp = path.with_extension(format!("rjmenu.{}.tmp", std::process::id()));
         std::fs::write(&temp, "foreign").unwrap();
-        assert!(save_native_state(&path, "OJMNU001\n").is_err());
+        assert!(save_native_state(&path, "RJMNU001\n").is_err());
         assert_eq!(std::fs::read_to_string(&temp).unwrap(), "foreign");
         std::fs::remove_file(temp).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+    #[test]
+    fn rejects_invalid_state_output() {
+        let dir = folder();
+        let path = dir.join("test.rjmenu");
+        for text in [
+            "OJMNU001\n",
+            "RJMNU002\n",
+            "unrelated",
+            "RJMNU001\n\u{00E9}\n", // Reject non-ASCII content.
+        ] {
+            assert!(save_native_state(&path, text).is_err());
+            assert!(!path.exists());
+        }
+        let oversized = format!("RJMNU001\n{}", "x".repeat(8192));
+        assert!(save_native_state(&path, &oversized).is_err());
+        assert!(!path.exists());
         std::fs::remove_dir(dir).unwrap();
     }
 }

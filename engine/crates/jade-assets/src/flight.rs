@@ -124,7 +124,7 @@ impl Flight {
     }
     pub fn attach(scene: &mut Scene, bytes: &[u8]) -> io::Result<()> {
         if bytes.len() != 6100
-            || &bytes[..8] != b"OJFLT001"
+            || !matches!(&bytes[..8], b"OJFLT001" | b"RJFLT001")
             || scene.flight.is_some()
             || scene.width < 32
             || scene.height < 32
@@ -289,13 +289,13 @@ mod tests {
     }
     fn sample_scene() -> Scene {
         Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_FLIGHT_SCENE").expect("Set OPENJADE_FLIGHT_SCENE"),
+            &std::env::var("REJADE_FLIGHT_SCENE").expect("Set REJADE_FLIGHT_SCENE"),
         ))
         .unwrap()
     }
     fn capture(name: &str) -> Vec<u8> {
         let directory =
-            std::env::var("OPENJADE_FLIGHT_CAPTURES").expect("Set OPENJADE_FLIGHT_CAPTURES");
+            std::env::var("REJADE_FLIGHT_CAPTURES").expect("Set REJADE_FLIGHT_CAPTURES");
         std::fs::read(std::path::Path::new(&directory).join(name)).unwrap()
     }
     fn float(data: &[u8], offset: usize) -> f32 {

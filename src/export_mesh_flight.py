@@ -38,7 +38,7 @@ def export_mesh_flight(source):
         except (ValueError,struct.error):continue
     if len(images)!=1 or images[0].size!=(32,32):
         raise ValueError("Expected one flight texture")
-    result=bytearray(b"OJFLT001"+mat[8:12]+images[0].convert("RGBA").tobytes())
+    result=bytearray(b"RJFLT001"+mat[8:12]+images[0].convert("RGBA").tobytes())
     for vertex,weight in zip(vertices,weights,strict=True):
         result.extend(struct.pack("<6f",*vertex,float(weight)/256))
 

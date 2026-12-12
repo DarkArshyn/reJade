@@ -11,7 +11,7 @@ from PIL import Image
 
 def verify(scene,output,viewer,seconds=0.):
     output.mkdir(parents=True,exist_ok=False)
-    env=dict(os.environ,OPENJADE_CAPTURE_SECONDS=str(seconds),VK_INSTANCE_LAYERS='VK_LAYER_LUNARG_screenshot',
+    env=dict(os.environ,REJADE_CAPTURE_SECONDS=str(seconds),VK_INSTANCE_LAYERS='VK_LAYER_LUNARG_screenshot',
              VK_SCREENSHOT_FRAMES='11,21',VK_SCREENSHOT_DIR=str(output.resolve()))
     with (output/'validation.txt').open('w') as log:
         process=subprocess.Popen([str(viewer.resolve()),'--scene',str(scene.resolve()),'--color-pipeline','legacy-unorm','--validation'],cwd=output,env=env,stdout=log,stderr=log)

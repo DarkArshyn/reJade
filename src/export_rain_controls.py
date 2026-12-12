@@ -18,19 +18,19 @@ def export_rain(source, *, splashes=False, birds=False, pollen=False, fog=False)
     material='0x2E004F14' if splashes else '0x2E005783'
     texture='0x2E00581E' if splashes else '0x2E005781'
     side=64 if splashes else 32
-    result=bytearray(b'OJSPLH01' if splashes else b'OJRAIN01')
+    result=bytearray(b'RJSPLH01' if splashes else b'RJRAIN01')
     if pollen or fog:
         if splashes or birds: raise ValueError('Select only one effect family')
         emitters=[('0x30000D26','0x30000D27'),('0x30000D28','0x30000D27')] if fog else [('0x30000D39','0x30000D3B')]
         material,texture,side=('0x2E0051F1','0x2E004FE4',64) if fog else ('0x30000D3C','0x2E00522D',64)
-        result=bytearray(b'OJFOGG01' if fog else b'OJPOLL01')
+        result=bytearray(b'RJFOGG01' if fog else b'RJPOLL01')
         if struct.unpack_from('<I',payload(material),44)[0]!=int(texture,16):
             raise ValueError('Pollen texture binding mismatch')
     if birds:
         if splashes: raise ValueError('Select only one effect family')
         emitters=[('0x87005402','0x87005403'),('0x87005404','0x87005405')]
         material,texture='0x870025AC','0x870025AD'
-        result=bytearray(b'OJBIRD01')
+        result=bytearray(b'RJBIRD01')
     for key,descriptor in emitters:
         obj=payload(key);link=static_links(obj)
         if link['mesh']!=descriptor or link['material_pack']!=material: raise ValueError('Rain binding mismatch')

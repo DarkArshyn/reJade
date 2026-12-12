@@ -10,7 +10,7 @@
 param([Parameter(Mandatory)][string]$Path,[Parameter(Mandatory)][string]$OutputDirectory)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
-if(-not ('OpenJade.Dds' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot '../src/OpenJade.Dds.cs')}
+if(-not ('ReJade.Dds' -as [type])){Add-Type -Path (Join-Path $PSScriptRoot '../src/ReJade.Dds.cs')}
 $separator = [IO.Path]::DirectorySeparatorChar
 $root = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)))
 $game = [IO.Path]::GetFullPath((Join-Path (Split-Path $PSScriptRoot -Parent) 'game'))
@@ -27,7 +27,7 @@ $reader=New-Object IO.BinaryReader($stream)
 try {
     if($stream.Length -gt 67108864){throw 'DDS input exceeds 64 MiB.'}
     $bytes=$reader.ReadBytes([int]$stream.Length)
-    $image=[OpenJade.Dds]::Decode($bytes)
+    $image=[ReJade.Dds]::Decode($bytes)
     $sha=[Security.Cryptography.SHA256]::Create()
     try {$sourceHash=[BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','');$rgbaHash=[BitConverter]::ToString($sha.ComputeHash($image.Rgba)).Replace('-','')}finally{$sha.Dispose()}
     [void][IO.Directory]::CreateDirectory($root)
@@ -35,8 +35,8 @@ try {
     $output=[IO.File]::Open($stored,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     try{$output.Write($bytes,0,$bytes.Length)}finally{$output.Dispose()}
     if((Get-FileHash $stored).Hash -cne $sourceHash){throw 'Source copy mismatch.'}
-    [OpenJade.Dds]::SavePng($image,(Join-Path $root 'texture.png'),$false)
-    [OpenJade.Dds]::SavePng($image,(Join-Path $root 'preview.png'),$true)
+    [ReJade.Dds]::SavePng($image,(Join-Path $root 'texture.png'),$false)
+    [ReJade.Dds]::SavePng($image,(Join-Path $root 'preview.png'),$true)
     $manifest=[pscustomobject]@{SchemaVersion=1;SourcePath=$resolved;SourceSHA256=$sourceHash;SourceLength=$bytes.Length
         Width=$image.Width;Height=$image.Height;Format=$image.Format;HeaderFlags=$image.HeaderFlags;PixelFormatFlags=$image.PixelFormatFlags
         RawRgbBitCount=$image.RawRgbBitCount;RawMipCount=$image.RawMipCount;LinearSize=$image.LinearSize;DataOffset=128

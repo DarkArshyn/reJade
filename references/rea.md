@@ -1,4 +1,7 @@
-# REA applicability review — 2026-10-17
+# REA applicability review
+
+Initial review: 2026-10-17.
+Last documentation review: 2026-12-12.
 
 Reviewed upstream documentation:
 
@@ -8,7 +11,7 @@ Reviewed upstream documentation:
 REA provides general binary-analysis integration with native-analysis providers.
 The reviewed documentation does not establish Jade opcode meanings. It is a
 potential tool for examining the game executable, not an independent validation
-of OpenJade's bytecode hypotheses.
+of reJade's bytecode hypotheses.
 
 The reviewed main-branch installation guide describes Windows Ghidra support
 with an externally installed Ghidra and JDK. Main-branch documentation and released

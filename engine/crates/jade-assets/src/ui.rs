@@ -54,7 +54,7 @@ impl Menu {
             }
             Ok(f)
         }
-        if take(&mut input, 8)? != b"OJUI0001"
+        if !matches!(take(&mut input, 8)?, b"OJUI0001" | b"RJUI0001")
             || word(&mut input)? != 5
             || scene.width != 512
             || scene.height != 512
@@ -369,7 +369,13 @@ mod invalid_bundle_tests {
             camera: [0.; 13],
             draws: vec![],
         };
-        for bytes in [b"".as_slice(), b"OJUI0001", b"OJUI0001\x05\x00\x00\x00"] {
+        for bytes in [
+            b"".as_slice(),
+            b"OJUI0001",
+            b"RJUI0001",
+            b"OJUI0001\x05\x00\x00\x00",
+            b"RJUI0001\x05\x00\x00\x00",
+        ] {
             assert!(Menu::decode(bytes, &mut scene).is_err());
             assert_eq!(scene.layers, 1);
             assert!(scene.vertices.is_empty());

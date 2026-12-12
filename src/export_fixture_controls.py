@@ -57,4 +57,4 @@ def export_fixtures(source, vertices, draws, audit):
             counts[entry['object']] += 1
     if set(counts.values()) != {336}:
         raise ValueError('Incomplete fixture passes')
-    return b'OJFIX001' + struct.pack('<I8f', sum(counts.values()), *parameters) + output
+    return b'RJFIX001' + struct.pack('<I8f', sum(counts.values()), *parameters) + output

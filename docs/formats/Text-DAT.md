@@ -4,7 +4,7 @@ Scope: Windows-1252 text files such as `pop4pclocal.dat`. A `.dat` extension
 does not imply text: this tool is not a decoder for `gamepads.dat` or other
 binary data.
 
-Implementation: `src/OpenJade.TextDat.psm1`. Commands:
+Implementation: `src/ReJade.TextDat.psm1`. Commands:
 `tools/Convert-DatToIni.ps1` and `tools/Convert-IniToDat.ps1`.
 Validation: `tests/Test-TextDat.ps1`; real inputs are optional.
 

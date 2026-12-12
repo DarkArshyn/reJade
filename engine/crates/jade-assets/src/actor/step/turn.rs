@@ -46,11 +46,11 @@ mod tests {
         assert!(stationary_turn(0., [(a + 0.001).sin(), -(a + 0.001).cos()]));
     }
     #[test]
-    #[ignore = "Requires OPENJADE_TURN_CAPTURE and OPENJADE_TURN_SCENE"]
+    #[ignore = "Requires REJADE_TURN_CAPTURE and REJADE_TURN_SCENE"]
     fn native_stationary_decisions_and_root_rotation() {
-        let dir = std::path::PathBuf::from(std::env::var("OPENJADE_TURN_CAPTURE").unwrap());
+        let dir = std::path::PathBuf::from(std::env::var("REJADE_TURN_CAPTURE").unwrap());
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
@@ -106,10 +106,10 @@ mod tests {
         eprintln!("Four stationary decisions; {count} root rotations, max error {max_error} rad");
     }
     #[test]
-    #[ignore = "Requires OPENJADE_TURN_SCENE"]
+    #[ignore = "Requires REJADE_TURN_SCENE"]
     fn original_turn_stop_and_continue_without_position_reset() {
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
@@ -146,11 +146,11 @@ mod tests {
         }
     }
     #[test]
-    #[ignore = "Requires OPENJADE_MOVING_TURN_CAPTURE and OPENJADE_TURN_SCENE"]
+    #[ignore = "Requires REJADE_MOVING_TURN_CAPTURE and REJADE_TURN_SCENE"]
     fn original_moving_selection_and_root() {
-        let dir = std::path::PathBuf::from(std::env::var("OPENJADE_MOVING_TURN_CAPTURE").unwrap());
+        let dir = std::path::PathBuf::from(std::env::var("REJADE_MOVING_TURN_CAPTURE").unwrap());
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
@@ -218,10 +218,10 @@ mod tests {
         assert!(error < 0.0002);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_TURN_SCENE with moving clips"]
+    #[ignore = "Requires REJADE_TURN_SCENE with moving clips"]
     fn moving_turn_continuity_and_presentation_clock() {
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
@@ -272,11 +272,11 @@ mod tests {
         assert_eq!(select(-2, 0., 1, 1.), 7);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_RAPID_CAPTURE and OPENJADE_TURN_SCENE"]
+    #[ignore = "Requires REJADE_RAPID_CAPTURE and REJADE_TURN_SCENE"]
     fn captured_rapid_selection_and_rotation() {
-        let dir = std::path::PathBuf::from(std::env::var("OPENJADE_RAPID_CAPTURE").unwrap());
+        let dir = std::path::PathBuf::from(std::env::var("REJADE_RAPID_CAPTURE").unwrap());
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
@@ -342,10 +342,10 @@ mod tests {
         assert!(error < 0.0002);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_TURN_SCENE with turn14"]
+    #[ignore = "Requires REJADE_TURN_SCENE with turn14"]
     fn rapid_interrupts_bridge_and_resumes_without_release() {
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
@@ -395,10 +395,10 @@ mod tests {
         }
     }
     #[test]
-    #[ignore = "Requires OPENJADE_RAPID_CAPTURE"]
+    #[ignore = "Requires REJADE_RAPID_CAPTURE"]
     fn original_flat_run_cadence() {
         let data = std::fs::read(
-            std::path::Path::new(&std::env::var("OPENJADE_RAPID_CAPTURE").unwrap())
+            std::path::Path::new(&std::env::var("REJADE_RAPID_CAPTURE").unwrap())
                 .join("prince-compare-stages.bin"),
         )
         .unwrap();

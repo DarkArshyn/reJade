@@ -10,9 +10,9 @@ p.add_argument("scene",type=Path);p.add_argument("output",type=Path)
 a=p.parse_args();out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
 viewer=Path(__file__).resolve().parents[1]/"engine/target/debug/jade-viewer.exe"
 before=capture(viewer,a.scene.resolve(),out/"off",True)
-os.environ["OPENJADE_CAPTURE_GLOW_MASK"]="1"
+os.environ["REJADE_CAPTURE_GLOW_MASK"]="1"
 try: mask=capture(viewer,a.scene.resolve(),out/"mask",True)
-finally: os.environ.pop("OPENJADE_CAPTURE_GLOW_MASK",None)
+finally: os.environ.pop("REJADE_CAPTURE_GLOW_MASK",None)
 after=capture(viewer,a.scene.resolve(),out/"on",False,True)
 assert mask.max()>0,"No visible glow mask"
 rgba=np.concatenate([before,mask[:,:,:1]],axis=2)

@@ -1,6 +1,9 @@
 # External reference: hogsy/jaded
 
-Reviewed: 2026-10-20. Maintainer: Mark "hogsy" Sowden and contributors.
+Initial review: 2026-10-20.
+Last documentation review: 2026-12-12.
+
+Maintainer: Mark "hogsy" Sowden and contributors.
 Repository: [hogsy/jaded](https://github.com/hogsy/jaded).
 Pinned revision, resolved through the GitHub API from `develop`:
 `8d55704c80adfcec4f3bcaeb2445dc9f68ef960e`.
@@ -16,13 +19,13 @@ compatibility issue with the original Rayman 4 prototype data.
 The inspected repository tree has licenses for particular dependencies and
 runtime mappings, but no root LICENSE or COPYING file was found. This review
 does not establish permission to reuse the Ubisoft engine code. Public
-availability is not treated as permission. OpenJade imports no Jaded code,
+availability is not treated as permission. reJade imports no Jaded code,
 headers, binaries or assets in this comparison.
 
 Jaded names provide external hypotheses. Findings must remain separately
 attributed and checked against the frozen TSoT executable and extracted data.
 This comparison does not claim a clean-room process: the external source was
-consulted. OpenJade's implementation remains independently written.
+consulted. reJade's implementation remains independently written.
 
 ## First comparison: bounding volumes
 

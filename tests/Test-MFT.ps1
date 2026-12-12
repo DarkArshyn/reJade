@@ -2,7 +2,7 @@
 param([string]$FontDirectory)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.MFT.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.MFT.psm1') -Force
 $script:checks=0
 function Assert($condition,$message){if(-not $condition){throw $message};$script:checks++}
 function Read-PngRgba([string]$Path) {
@@ -92,7 +92,7 @@ function Read-PngRgba([string]$Path) {
         $stream.Dispose()
     }
 }
-function Reject([byte[]]$bytes){$failed=$false;try{Read-OpenJadeMFT $bytes | Out-Null}catch{$failed=$true};Assert $failed 'Malformed input accepted.'}
+function Reject([byte[]]$bytes){$failed=$false;try{Read-ReJadeMFT $bytes | Out-Null}catch{$failed=$true};Assert $failed 'Malformed input accepted.'}
 # Independent fixture: a 4x4 atlas with empty glyph rectangles spanning one texel.
 $b=New-Object byte[] (5248+16)
 [Text.Encoding]::ASCII.GetBytes("Magma Font`0").CopyTo($b,0)
@@ -108,7 +108,7 @@ for($i=0;$i -lt 224;$i++){
 [BitConverter]::GetBytes([uint16]4).CopyTo($b,5244)
 [BitConverter]::GetBytes([uint16]4).CopyTo($b,5246)
 for($i=0;$i -lt 16;$i++){$b[5248+$i]=$i*17}
-$font=Read-OpenJadeMFT $b
+$font=Read-ReJadeMFT $b
 Assert ($font.Name -eq 'Fixture' -and $font.Glyphs.Count -eq 224) 'Fixture header mismatch.'
 Assert ($font.Glyphs[223].Offset -eq 5213 -and $font.Glyphs[223].EndOffset -eq 5236) 'Offset mismatch.'
 Assert ($font.Pixels[15] -eq 255 -and $font.Glyphs[0].Width -eq 0) 'Empty glyph or pixels mismatch.'
@@ -125,12 +125,12 @@ if($FontDirectory){
     Assert ($files.Count -eq 12) 'Expected the twelve-file reference corpus.'
     foreach($file in $files){
         $before=(Get-FileHash $file.FullName).Hash
-        $raw=[IO.File]::ReadAllBytes($file.FullName);$f=Read-OpenJadeMFT $raw
+        $raw=[IO.File]::ReadAllBytes($file.FullName);$f=Read-ReJadeMFT $raw
         Assert ($f.Glyphs.Count -eq 224 -and $f.Pixels.Length -eq $raw.Length-5248) 'Real corpus mismatch.'
         Assert ((Get-FileHash $file.FullName).Hash -ceq $before) 'Input changed.'
     }
 }
-$report=Join-Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'reports') ('openjade-mft-'+[guid]::NewGuid().ToString('N'))
+$report=Join-Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'reports') ('rejade-mft-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($report)
 $inputPath=Join-Path $report 'fixture.mft'
 [IO.File]::WriteAllBytes($inputPath,$b)

@@ -66,7 +66,7 @@ def export(sources,capture,output):
     r=Resources(sources);s=Skeleton(r)
     components={c['mesh'][2:]:c for c in (r.component(k) for k in COMPONENTS)}
     excluded=set()
-    path=output/'prince.ojscene';raw=path.read_bytes()
+    path=output/'prince.rjscene';raw=path.read_bytes()
     nv,w,h,nlayers=struct.unpack_from('<4I',raw,8)
     old=np.frombuffer(raw,'<f4',count=nv*9,offset=76).reshape(nv,9)
     texture_end=76+nv*36+w*h*nlayers*4
@@ -96,7 +96,7 @@ def export(sources,capture,output):
     path.write_bytes(blob)
     tracks=[t for t in s.tracks if t['target']!=65535]
     # Five ticks/second is measured against GOG palettes; loop replay is diagnostic.
-    control=bytearray(b'OJACT001')+struct.pack('<3I2f',len(s.keys),len(tracks),len(links),5.,20.)
+    control=bytearray(b'RJACT001')+struct.pack('<3I2f',len(s.keys),len(tracks),len(links),5.,20.)
     for parent,(matrix,_,_) in zip(s.parents,s.nodes):control+=struct.pack('<i16f',parent,*matrix.ravel())
     for t in tracks:
         rotation=t['kind']=='rotation'
@@ -133,7 +133,7 @@ def export(sources,capture,output):
         first,count=reflection[:2]
         if first!=0 or struct.unpack_from('<2I',draws[0])!=(first,count):
             raise ValueError('Reflection draw changed during actor filtering')
-        (output/'prince.reflection').write_bytes(b'OJREFL01'+struct.pack('<3I3f',*reflection))
+        (output/'prince.reflection').write_bytes(b'RJREFL01'+struct.pack('<3I3f',*reflection))
     if reflection is not None:
         first=reflection[0]
         layer=int(vertices[first,8])
@@ -141,7 +141,7 @@ def export(sources,capture,output):
         if info['sizes']!=[[128,64],[64,32],[32,16],[16,8],[8,8]]:
             raise ValueError('Unverified sword mip layout')
         pixels=b''.join(image[:max(1,64>>i),:max(1,128>>i)].tobytes() for i,image in enumerate(levels))
-        (output/'prince.swordmips').write_bytes(b'OJSWMP01'+struct.pack('<2I',layer,5)+pixels)
+        (output/'prince.swordmips').write_bytes(b'RJSWMP01'+struct.pack('<2I',layer,5)+pixels)
     report['limitations']=[x for x in report['limitations'] if not x.startswith('Lighting colors')]
     report['limitations'].append('Normals and lighting colors update at runtime; lighting parameters and material states retain native-capture provenance.')
     (output/'manifest.json').write_text(json.dumps(report,indent=2),encoding='utf-8')

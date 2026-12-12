@@ -16,8 +16,8 @@ def run(scene, output, viewer):
     results = {}
     for seconds in (0., 1., 2., 3.983333, 4.):
         results[str(seconds)] = verify(scene, output / f'pose-{seconds:g}', viewer, seconds)
-    env = dict(os.environ, OPENJADE_PROFILE_FRAMES='600', OPENJADE_PROFILE_PRESENT='fifo')
-    for key in ('OPENJADE_CAPTURE_SECONDS', 'VK_INSTANCE_LAYERS', 'VK_SCREENSHOT_FRAMES', 'VK_SCREENSHOT_DIR'):
+    env = dict(os.environ, REJADE_PROFILE_FRAMES='600', REJADE_PROFILE_PRESENT='fifo')
+    for key in ('REJADE_CAPTURE_SECONDS', 'VK_INSTANCE_LAYERS', 'VK_SCREENSHOT_FRAMES', 'VK_SCREENSHOT_DIR'):
         env.pop(key, None)
     result = subprocess.run([str(viewer.resolve()), '--scene', str(scene.resolve()), '--color-pipeline',
                              'legacy-unorm', '--validation'], env=env, capture_output=True, text=True, timeout=90)

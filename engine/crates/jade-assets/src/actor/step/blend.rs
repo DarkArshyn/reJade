@@ -91,7 +91,7 @@ impl Step {
     }
     fn change(&self, phase: usize, word: u32, initial: bool) {
         let old_phase = self.phase.get();
-        if cfg!(debug_assertions) && std::env::var_os("OPENJADE_TRACE_TURNS").is_some() {
+        if cfg!(debug_assertions) && std::env::var_os("REJADE_TRACE_TURNS").is_some() {
             let actions = [16, 4, 17, 1, 3, 7, 8, 10, 9, 11, 12, 13, 14];
             eprintln!(
                 "Prince transition: {} -> {}; word={word:08x}",
@@ -570,10 +570,10 @@ mod tests {
         assert_eq!(weight(0x0a000010, 4000, 0.007), 1.);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_BLEND_SCENE with original movement assets"]
+    #[ignore = "Requires REJADE_BLEND_SCENE with original movement assets"]
     fn original_pose_continuity_interruption_phase_and_timebase() {
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_BLEND_SCENE").unwrap(),
+            &std::env::var("REJADE_BLEND_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
@@ -637,9 +637,9 @@ mod tests {
         }
     }
     #[test]
-    #[ignore = "Requires OPENJADE_ROOT_CAPTURE, existing native 512-byte stage records"]
+    #[ignore = "Requires REJADE_ROOT_CAPTURE, existing native 512-byte stage records"]
     fn native_action16_weight_and_displacement() {
-        let data = std::fs::read(std::env::var("OPENJADE_ROOT_CAPTURE").unwrap()).unwrap();
+        let data = std::fs::read(std::env::var("REJADE_ROOT_CAPTURE").unwrap()).unwrap();
         assert_eq!(data.len() % 512, 0);
         let u = |r: &[u8], at| u32::from_le_bytes(r[at..at + 4].try_into().unwrap());
         let f = |r: &[u8], at| f32::from_bits(u(r, at));
@@ -681,10 +681,10 @@ mod tests {
         eprintln!("Native action16: {count} updates, maximum displacement residual {max_error}");
     }
     #[test]
-    #[ignore = "Requires OPENJADE_TURN_SCENE with turn14"]
+    #[ignore = "Requires REJADE_TURN_SCENE with turn14"]
     fn rapid_transition_retains_pose_and_accumulated_position() {
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
@@ -709,15 +709,15 @@ mod tests {
         assert!((duration(0x0410000e) - 5. / 60.).abs() < 1e-12);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_TURN_SCENE and OPENJADE_BODY_REFERENCE"]
+    #[ignore = "Requires REJADE_TURN_SCENE and REJADE_BODY_REFERENCE"]
     fn original_gpu_pelvis_removes_actor_trajectory() {
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
         let step = actor.step.as_ref().unwrap();
-        let bytes = std::fs::read(std::env::var("OPENJADE_BODY_REFERENCE").unwrap()).unwrap();
+        let bytes = std::fs::read(std::env::var("REJADE_BODY_REFERENCE").unwrap()).unwrap();
         assert_eq!(bytes.len() % 72, 0);
         let mut error = 0f32;
         for row in bytes.chunks_exact(72) {
@@ -748,10 +748,10 @@ mod tests {
         assert!(error < 0.0002);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_TURN_SCENE"]
+    #[ignore = "Requires REJADE_TURN_SCENE"]
     fn running_loop_has_no_body_reset_or_double_translation() {
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();
@@ -769,10 +769,10 @@ mod tests {
         assert!((after[1] - root_start[1] - step.offset.get()[1]).abs() < 0.0001);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_TURN_SCENE"]
+    #[ignore = "Requires REJADE_TURN_SCENE"]
     fn release_inside_continuation_does_not_restart_running() {
         let scene = crate::Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_TURN_SCENE").unwrap(),
+            &std::env::var("REJADE_TURN_SCENE").unwrap(),
         ))
         .unwrap();
         let actor = scene.actor.unwrap();

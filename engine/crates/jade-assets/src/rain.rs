@@ -315,16 +315,16 @@ impl Rain {
         let birds = effect == Effect::Birds;
         let fog = effect == Effect::Fog;
         let pollen = effect == Effect::Pollen;
-        let (side, emitters_count, record_size, magic) = match effect {
-            Effect::Rain => (32usize, 2usize, 156usize, b"OJRAIN01"),
-            Effect::Splash => (64, 8, 168, b"OJSPLH01"),
-            Effect::Pollen => (64, 1, 184, b"OJPOLL01"),
-            Effect::Fog => (64, 2, 184, b"OJFOGG01"),
-            Effect::Birds => (32, 2, 160, b"OJBIRD01"),
+        let (side, emitters_count, record_size, legacy_magic, magic) = match effect {
+            Effect::Rain => (32usize, 2usize, 156usize, b"OJRAIN01", b"RJRAIN01"),
+            Effect::Splash => (64, 8, 168, b"OJSPLH01", b"RJSPLH01"),
+            Effect::Pollen => (64, 1, 184, b"OJPOLL01", b"RJPOLL01"),
+            Effect::Fog => (64, 2, 184, b"OJFOGG01", b"RJFOGG01"),
+            Effect::Birds => (32, 2, 160, b"OJBIRD01", b"RJBIRD01"),
         };
         let pixels_start = 8 + emitters_count * record_size;
         if bytes.len() != pixels_start + side * side * 4
-            || &bytes[..8] != magic
+            || (&bytes[..8] != legacy_magic && &bytes[..8] != magic)
             || scene.width < side as u32
             || scene.height < side as u32
             || (if splash {
@@ -680,7 +680,7 @@ mod tests {
         assert_eq!(a, 127);
     }
     fn fixture() -> (Scene, Vec<u8>) {
-        let mut b = b"OJSCN001".to_vec();
+        let mut b = b"RJSCN001".to_vec();
         for v in [3u32, 32, 32, 1] {
             b.extend(v.to_le_bytes());
         }
@@ -694,7 +694,7 @@ mod tests {
         }
         b.extend([255u8; 4096]);
         let scene = Scene::decode(&b).unwrap();
-        let mut side = b"OJRAIN01".to_vec();
+        let mut side = b"RJRAIN01".to_vec();
         let c = config();
         for _ in 0..2 {
             for f in c.matrix {
@@ -780,19 +780,18 @@ mod tests {
         }
     }
     #[test]
-    #[ignore = "Requires local original-game captures; set OPENJADE_RAIN_CAPTURES"]
+    #[ignore = "Requires local original-game captures; set REJADE_RAIN_CAPTURES"]
     fn native_captured_vertices() {
-        let directory =
-            std::env::var("OPENJADE_RAIN_CAPTURES").expect("Capture directory required");
+        let directory = std::env::var("REJADE_RAIN_CAPTURES").expect("Capture directory required");
         check_draws(directory, None, Effect::Rain);
     }
     #[test]
-    #[ignore = "Requires OPENJADE_SPLASH_CAPTURES and OPENJADE_SPLASH_SCENE"]
+    #[ignore = "Requires REJADE_SPLASH_CAPTURES and REJADE_SPLASH_SCENE"]
     fn native_splash_corners() {
-        let path = std::env::var("OPENJADE_SPLASH_SCENE").unwrap();
+        let path = std::env::var("REJADE_SPLASH_SCENE").unwrap();
         let scene = Scene::load(std::path::Path::new(&path)).unwrap();
         check_draws(
-            std::env::var("OPENJADE_SPLASH_CAPTURES").unwrap(),
+            std::env::var("REJADE_SPLASH_CAPTURES").unwrap(),
             Some(scene.splashes.unwrap().billboard),
             Effect::Splash,
         );
@@ -800,10 +799,10 @@ mod tests {
     #[test]
     #[ignore = "Requires local GOG bird captures and a prepared scene"]
     fn native_bird_corners() {
-        let path = std::env::var("OPENJADE_BIRD_SCENE").unwrap();
+        let path = std::env::var("REJADE_BIRD_SCENE").unwrap();
         let scene = Scene::load(std::path::Path::new(&path)).unwrap();
         check_draws(
-            std::env::var("OPENJADE_BIRD_CAPTURES").unwrap(),
+            std::env::var("REJADE_BIRD_CAPTURES").unwrap(),
             Some(scene.birds.unwrap().billboard),
             Effect::Birds,
         );
@@ -926,11 +925,11 @@ mod tests {
     #[ignore = "Requires local pollen GOG draw captures and a prepared scene"]
     fn native_pollen_draws() {
         let scene = Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_POLLEN_SCENE").unwrap(),
+            &std::env::var("REJADE_POLLEN_SCENE").unwrap(),
         ))
         .unwrap();
         check_draws(
-            std::env::var("OPENJADE_POLLEN_CAPTURES").unwrap(),
+            std::env::var("REJADE_POLLEN_CAPTURES").unwrap(),
             Some(scene.pollen.unwrap().billboard),
             Effect::Pollen,
         );
@@ -940,12 +939,12 @@ mod tests {
     fn native_pollen_birth_and_motion() {
         use std::collections::HashMap;
         let scene = Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_POLLEN_SCENE").unwrap(),
+            &std::env::var("REJADE_POLLEN_SCENE").unwrap(),
         ))
         .unwrap();
         let pollen = scene.pollen.unwrap();
         let config = &pollen.emitters[0].config;
-        let dir = std::path::PathBuf::from(std::env::var("OPENJADE_POLLEN_CAPTURES").unwrap());
+        let dir = std::path::PathBuf::from(std::env::var("REJADE_POLLEN_CAPTURES").unwrap());
         let word = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
         let val = |b: &[u8], o: usize| f32::from_bits(word(b, o));
         let mut random: HashMap<u32, Vec<u32>> = HashMap::new();
@@ -1049,11 +1048,11 @@ mod tests {
     #[ignore = "Requires local fog-life captures and prepared scene"]
     fn native_fog_draws() {
         let scene = Scene::load(std::path::Path::new(
-            &std::env::var("OPENJADE_FOG_SCENE").unwrap(),
+            &std::env::var("REJADE_FOG_SCENE").unwrap(),
         ))
         .unwrap();
         check_draws(
-            std::env::var("OPENJADE_FOG_CAPTURES").unwrap(),
+            std::env::var("REJADE_FOG_CAPTURES").unwrap(),
             Some(scene.fog.unwrap().billboard),
             Effect::Fog,
         );

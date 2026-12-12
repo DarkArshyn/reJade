@@ -1,6 +1,9 @@
 # MGM resource links
 
-Date: 2026-10-09. Implementation: `src/OpenJade.MGMLinks.psm1`. Repeatable
+Initial specification: 2026-10-09.
+Last documentation review: 2026-12-12.
+
+Implementation: `src/ReJade.MGMLinks.psm1`. Repeatable
 validation: `tests/Test-MGMLinks.ps1`. Observed dataset and counts:
 `docs/observations/2026-10-09-mgm-links.md`.
 

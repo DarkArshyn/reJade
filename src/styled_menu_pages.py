@@ -18,7 +18,7 @@ class StyledMenuPages:
         self.model=MenuState(self.scene.catalog)
         self.on_close=on_close;self.closed=False;self.page='options';self.focus=0;self.hover=None
         self.window=parent if embedded else tk.Toplevel(parent)
-        self.window.title('OpenJade - resource menu research')
+        self.window.title('reJade - resource menu research')
         self.window.resizable(False,False)
         if not embedded:self.window.transient(parent)
         self.window.protocol('WM_DELETE_WINDOW',self.close)

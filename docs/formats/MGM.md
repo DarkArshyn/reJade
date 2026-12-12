@@ -1,8 +1,10 @@
 # MGM: observed structure (initial specification)
 
-Status: research model, not a complete Jade Engine specification. Date:
-2026-10-09. Evidence: `docs/observations/2026-10-09-mgm.md`, generated reports,
-`src/OpenJade.MGM.psm1` and `tests/Test-MGM.ps1`.
+Initial specification: 2026-10-09.
+Last documentation review: 2026-12-12.
+
+Status: research model, not a complete Jade Engine specification.
+Evidence: `docs/observations/2026-10-09-mgm.md`, generated reports, `src/ReJade.MGM.psm1` and `tests/Test-MGM.ps1`.
 
 ## Bytes and tag candidates
 

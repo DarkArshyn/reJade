@@ -174,7 +174,8 @@ impl Scene {
                     for ext in ["turn11", "turn12", "turn13"] {
                         let mut data = Vec::new();
                         std::fs::File::open(path.with_extension(ext))?
-                            .take(32 * 1024 * 1024 + 1).read_to_end(&mut data)?;
+                            .take(32 * 1024 * 1024 + 1)
+                            .read_to_end(&mut data)?;
                         clips.push(data);
                     }
                     actor.load_moving_turns([&clips[0], &clips[1], &clips[2]])?;
@@ -182,7 +183,9 @@ impl Scene {
                 }
                 if path.with_extension("turn14").exists() {
                     let mut data = Vec::new();
-                    std::fs::File::open(path.with_extension("turn14"))?.take(32*1024*1024+1).read_to_end(&mut data)?;
+                    std::fs::File::open(path.with_extension("turn14"))?
+                        .take(32 * 1024 * 1024 + 1)
+                        .read_to_end(&mut data)?;
                     actor.load_rapid_turn(&data)?;
                     eprintln!("Source rapid reversal 14 enabled, with original transition map and continuation clips.");
                 }
@@ -275,7 +278,7 @@ impl Scene {
             let first = draw.first as usize;
             let layer = scene.vertices[first * 9 + 8] as usize;
             if leaf.len() != 11112
-                || &leaf[..8] != b"OJLEAF01"
+                || !matches!(&leaf[..8], b"OJLEAF01" | b"RJLEAF01")
                 || leaf[8..12] != draw.first.to_le_bytes()
                 || leaf[12..16] != (layer as u32).to_le_bytes()
                 || draw.count != 216
@@ -308,7 +311,7 @@ impl Scene {
             Ok(file) => {
                 let mut bytes = Vec::new();
                 file.take(21).read_to_end(&mut bytes)?;
-                if bytes.len() != 20 || &bytes[..8] != b"OJGLOW01" {
+                if bytes.len() != 20 || !matches!(&bytes[..8], b"OJGLOW01" | b"RJGLOW01") {
                     return Err(invalid("Invalid glow sidecar"));
                 }
                 let first = u32::from_le_bytes(bytes[8..12].try_into().unwrap());
@@ -396,7 +399,7 @@ impl Scene {
     }
     pub fn decode(bytes: &[u8]) -> io::Result<Self> {
         let mut palm_bytes = &[][..];
-        let bytes = if bytes.starts_with(b"OJSCN005") {
+        let bytes = if bytes.starts_with(b"OJSCN005") || bytes.starts_with(b"RJSCN005") {
             if !(80..=256 * 1024 * 1024).contains(&bytes.len()) {
                 return Err(invalid("Invalid palm scene extent"));
             }
@@ -412,17 +415,28 @@ impl Scene {
             bytes
         };
         if bytes.len() < 76
-            || (&bytes[..8] != b"OJSCN001"
-                && &bytes[..8] != b"OJSCN002"
-                && &bytes[..8] != b"OJSCN003"
-                && &bytes[..8] != b"OJSCN004"
-                && &bytes[..8] != b"OJSCN005")
+            || !matches!(
+                &bytes[..8],
+                b"OJSCN001"
+                    | b"RJSCN001"
+                    | b"OJSCN002"
+                    | b"RJSCN002"
+                    | b"OJSCN003"
+                    | b"RJSCN003"
+                    | b"OJSCN004"
+                    | b"RJSCN004"
+                    | b"OJSCN005"
+                    | b"RJSCN005"
+            )
         {
             return Err(invalid("Invalid scene header/version"));
         }
-        let version4 = &bytes[..8] == b"OJSCN004" || &bytes[..8] == b"OJSCN005";
-        let version3 = version4 || &bytes[..8] == b"OJSCN003";
-        let version2 = version3 || &bytes[..8] == b"OJSCN002";
+        let version4 = matches!(
+            &bytes[..8],
+            b"OJSCN004" | b"RJSCN004" | b"OJSCN005" | b"RJSCN005"
+        );
+        let version3 = version4 || matches!(&bytes[..8], b"OJSCN003" | b"RJSCN003");
+        let version2 = version3 || matches!(&bytes[..8], b"OJSCN002" | b"RJSCN002");
 
         let word = |offset| u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap());
         let (count, width, height, layers) = (word(8), word(12), word(16), word(20));
@@ -640,7 +654,7 @@ impl Scene {
 mod tests {
     use super::*;
     fn fixture() -> Vec<u8> {
-        let mut b = b"OJSCN001".to_vec();
+        let mut b = b"RJSCN001".to_vec();
         for v in [3u32, 1, 1, 1] {
             b.extend(v.to_le_bytes());
         }
@@ -660,6 +674,27 @@ mod tests {
         let s = Scene::decode(&fixture()).unwrap();
         assert_eq!(s.vertices.len(), 27);
         assert_eq!(s.pixels, [255; 4]);
+    }
+    #[test]
+    fn legacy_and_rejade_v1_decode_identically() {
+        let current = fixture();
+        assert_eq!(&current[..8], b"RJSCN001");
+        let mut legacy = current.clone();
+        legacy[..8].copy_from_slice(b"OJSCN001");
+
+        let a = Scene::decode(&legacy).unwrap();
+        let b = Scene::decode(&current).unwrap();
+
+        assert_eq!(a.vertices, b.vertices);
+        assert_eq!(a.pixels, b.pixels);
+        assert_eq!(a.width, b.width);
+        assert_eq!(a.height, b.height);
+        assert_eq!(a.layers, b.layers);
+        assert_eq!(a.camera, b.camera);
+
+        let mut invalid = current;
+        invalid[..8].copy_from_slice(b"RJSCN006");
+        assert!(Scene::decode(&invalid).is_err());
     }
     #[test]
     fn rejects_truncated_and_trailing_data() {
@@ -704,7 +739,7 @@ mod tests {
 mod material_tests {
     use super::*;
     fn package() -> Vec<u8> {
-        let mut b = b"OJSCN002".to_vec();
+        let mut b = b"RJSCN002".to_vec();
         for v in [3u32, 1, 1, 1] {
             b.extend(v.to_le_bytes());
         }
@@ -729,7 +764,7 @@ mod material_tests {
     #[test]
     fn palm_trailer_rejects_invalid_vertex_and_count() {
         let mut b = package();
-        b[..8].copy_from_slice(b"OJSCN005");
+        b[..8].copy_from_slice(b"RJSCN005");
         b.extend(1u32.to_le_bytes());
         b.extend(1u32.to_le_bytes());
         b.extend([0u8; 8]);
@@ -746,7 +781,7 @@ mod material_tests {
     fn validates_v4_motion_and_keeps_legacy_static() {
         let mut b = package();
         assert_eq!(Scene::decode(&b).unwrap().uv_rates, [[0.; 2]]);
-        b[..8].copy_from_slice(b"OJSCN004");
+        b[..8].copy_from_slice(b"RJSCN004");
         b.extend(1u32.to_le_bytes());
         b.extend(1u32.to_le_bytes());
         b.extend(0.125f32.to_le_bytes());
@@ -861,7 +896,7 @@ mod native_texture_tests {
     }
     #[test]
     fn validates_v3_dimensions_and_extent() {
-        let mut b = b"OJSCN003".to_vec();
+        let mut b = b"RJSCN003".to_vec();
         for v in [3u32, 2, 1, 1] {
             b.extend(v.to_le_bytes());
         }

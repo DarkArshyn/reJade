@@ -19,7 +19,7 @@ from compare_menu_postprocess import composite
 
 def capture(viewer,scene,directory,disabled,additive=False):
     directory.mkdir()
-    env=dict(os.environ,OPENJADE_CAPTURE_SECONDS="0",VK_INSTANCE_LAYERS="VK_LAYER_LUNARG_screenshot",
+    env=dict(os.environ,REJADE_CAPTURE_SECONDS="0",VK_INSTANCE_LAYERS="VK_LAYER_LUNARG_screenshot",
              VK_SCREENSHOT_FRAMES="11,21",VK_SCREENSHOT_DIR=str(directory))
     with (directory/"validation.txt").open("w") as log:
         proc=subprocess.Popen([str(viewer),"--scene",str(scene),"--color-pipeline","legacy-unorm","--validation",

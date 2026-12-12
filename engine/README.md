@@ -1,10 +1,10 @@
-# OpenJade Native Engine
+# reJade Native Engine
 
 [Project overview](../README.md) · [Developer guide](../README-dev.md) · [Research observations](../docs/observations/)
 
-**Documentation snapshot: 2026-12-11**
+**Documentation snapshot: 2026-12-12**
 
-The `engine/` directory contains OpenJade's experimental native engine implementation, developed in **Rust** with **Vulkan** rendering through `ash`.
+The `engine/` directory contains reJade's experimental native engine implementation, developed in **Rust** with **Vulkan** rendering through `ash`.
 
 The current implementation focuses on reconstructing selected functionality of Ubisoft's Jade Engine, using *Prince of Persia: The Sands of Time* (PC GOG edition) as its initial reference.
 
@@ -20,7 +20,7 @@ The Rust workspace currently provides:
 - Bounded resource-package readers, automated tests and diagnostic rendering tools.
 
 > [!IMPORTANT]
-> OpenJade is not yet a playable game.
+> reJade is not yet a playable game.
 >
 > General gameplay, collision, level loading, audio and complete actor systems remain unimplemented.
 >
@@ -32,14 +32,42 @@ Windows remains the primary development and integration platform.
 
 Initial native Rust engine validation on Linux and macOS was successfully completed on **2026-11-14**.
 
+Following the project rename from OpenJade to reJade, the updated native engine and regenerated resource packages were validated on Windows on **2026-12-12**.
+
+Post-migration Linux and macOS validation remains pending.
+
 | Platform | Validation scope |
 | --- | --- |
-| Windows x86_64 | Primary development and integration environment. Vulkan rendering and local testing |
-| Linux x86_64 | Rust workspace built: **67 unit tests passed**. Menu and actor Vulkan rendering verified |
-| macOS ARM64 | Rust workspace built: **67 unit tests passed**. Menu and Prince rendering verified. Three runtime tests passed |
+| Windows x86_64 | Primary development and integration environment. Post-migration reJade validation completed on 2026-12-12 |
+| Linux x86_64 | Historical Rust workspace validation: **67 unit tests passed**. Menu and actor Vulkan rendering verified. Post-migration validation pending |
+| macOS ARM64 | Historical Rust workspace validation: **67 unit tests passed**. Menu and Prince rendering verified. Three runtime tests passed. Post-migration validation pending |
 | Linux ARM64 | Architectural validation on Raspberry Pi 4B, not a supported deployment target |
 
 No Vulkan validation errors were reported during the recorded initial Linux x86_64 and macOS checks.
+
+### reJade migration validation
+
+The updated native engine was validated on Windows x86_64 on **2026-12-12**, using an AMD Radeon RX 9070 XT.
+
+| Validation | Result |
+| --- | ---: |
+| Rust workspace compilation | Passed |
+| Rust formatting checks | Passed |
+| Rust workspace tests | 90 passed, 34 ignored |
+| Final menu and native UI binary payload comparisons | 37/37 identical |
+| Vulkan validation sessions | 17 |
+| Presented Vulkan frames | 20,096 |
+| Reported Vulkan validation errors | 0 |
+
+The complete reference menu package was regenerated using the reJade exporters. Its binary payloads are identical to the corresponding historical OpenJade packages, excluding their eight-byte interchange signatures.
+
+Selected historical package readers and mixed-generation packages were also validated.
+
+Strict Clippy validation remains blocked by 17 diagnostics reproduced against the pre-migration source tree.
+
+For the complete migration results, including the research toolchain, see [reJade migration validation](../README-dev.md#rejade-migration-validation).
+
+These results do not establish original-game pixel parity, complete runtime fidelity or game playability.
 
 ### Tested configurations
 
@@ -71,6 +99,8 @@ Raspberry Pi support is not currently a development objective. Further engine de
 The separate research and resource-preparation toolchain has been migrated to **PowerShell 7.6 LTS**.
 
 Its core workflows and selected Python workflows were validated on Windows x86_64, Linux x86_64 and macOS ARM64 on **2026-11-26**.
+
+The renamed reJade research toolchain was subsequently validated on Windows on **2026-12-12**. Post-migration Linux and macOS validation remains pending.
 
 PowerShell and Python are used for offline research and resource preparation. Neither is required to launch the native viewer when prepared scene and menu packages are available.
 
@@ -190,7 +220,7 @@ glslc --version
 KosmicKrisp uses Apple's Metal API to provide Vulkan functionality on supported Apple Silicon hardware. Khronos has officially deprecated [MoltenVK](https://github.com/KhronosGroup/MoltenVK) and now recommends KosmicKrisp for Vulkan on Apple Silicon Macs.
 
 > [!IMPORTANT]
-> OpenJade's macOS development and validation currently target Apple Silicon (ARM64) exclusively.
+> reJade's macOS development and validation currently target Apple Silicon (ARM64) exclusively.
 >
 > Intel-based Macs are outside the project's supported and planned validation scope.
 
@@ -211,17 +241,24 @@ Run the following commands from `engine/`.
 ### Workspace checks
 
 ```shell
-cargo check --workspace
 cargo fmt --all --check
-cargo clippy --workspace -- -D warnings
+cargo check --workspace
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo build --workspace
 ```
 
-These commands check compilation, formatting, Clippy diagnostics and the Rust workspace tests.
+These commands check formatting, compilation, Clippy diagnostics, workspace tests and native build output.
 
-They are instructions, not a claim that every command was executed on every supported platform.
+They are instructions, not a claim that every command was executed successfully on every platform.
 
-For platform-specific test results, see [Platform support](#platform-support).
+Compilation, formatting, default workspace tests and native builds passed during the Windows reJade migration validation.
+
+Strict Clippy checks currently report known pre-migration diagnostics.
+
+Ignored tests require explicitly prepared source resources, native reference samples or other private fixtures. Inspect their individual requirements before execution.
+
+For platform-specific test results, see [Platform support](#platform-support) and [reJade migration validation](#rejade-migration-validation).
 
 ### Vulkan diagnostic viewer
 
@@ -249,13 +286,17 @@ A successful smoke test verifies the tested runtime behavior and available Vulka
 
 ## Running the viewer
 
-Game-derived resources are not distributed with OpenJade.
+Game-derived resources are not distributed with reJade.
 
 A fresh checkout contains no original game assets, decoded scenes, generated menu bundles or research reports.
 
-Native previews require locally prepared OpenJade packages generated from the user's own game installation.
+Native previews require locally prepared reJade packages generated from the user's own game resources and, where required, previously prepared research metadata.
+
+The current locally generated reference package is organized under `reports/generated/tsot/`.
 
 Resource preparation uses the separate PowerShell 7.6 LTS and Python research toolchain.
+
+Some preparation workflows still depend on historical reports and private native captures. A consolidated resource-preparation workflow from a clean checkout remains under development.
 
 See the [research tool setup](../README-dev.md#research-tool-setup) for dependencies and installation instructions, and the [native menu workflow](../README-dev.md#native-menu-workflow) for resource preparation.
 
@@ -277,31 +318,37 @@ cargo run -p jade-viewer -- --scene PATH_TO_SCENE --menu PATH_TO_MENU --color-pi
 
 The native viewer renders the reconstructed 3D menu environment and its interactive interface in a single window.
 
-The example below uses a previously prepared local research snapshot:
+The example below uses the current locally generated reJade reference package:
 
 ```shell
-cargo run -p jade-viewer -- --scene ../reports/menu-fog-cursor-20261108/menu.ojscene --menu ../reports/menu-fog-cursor-20261108/ui/menu.ojui --color-pipeline legacy-unorm --validation
+cargo run -p jade-viewer -- --scene ../reports/generated/tsot/menu/menu.rjscene --menu ../reports/generated/tsot/ui/menu.rjui --color-pipeline legacy-unorm --validation
 ```
 
-This path is an example from recorded development work, not a universal latest package or a clean-checkout launch command.
+The reference package was regenerated and validated on Windows on 2026-12-12.
 
-Newer scene exports may contain additional effects and require corresponding sidecar files.
+It includes the reconstructed menu environment, native UI, supported environmental effects and experimental Prince animation and movement systems.
+
+The package is not distributed with the repository and must be prepared locally.
+
+Keep all required scene sidecars beside `menu.rjscene`.
+
+The current package is a prepared diagnostic representation, not a native game-data loader or a playable game implementation.
 
 ### Prince actor diagnostic
 
 The viewer also supports isolated Prince rendering and animation experiments using prepared original-resource data.
 
 ```shell
-cargo run -p jade-viewer -- --scene ../reports/prince-sheath-animation-20261114/prince.ojscene --color-pipeline legacy-unorm --validation
+cargo run -p jade-viewer -- --scene PATH_TO_PRINCE.rjscene --color-pipeline legacy-unorm --validation
 ```
 
-Keep `prince.actor`, `prince.sheath` and `prince.actorlight` beside the corresponding scene package.
+Keep the associated actor sidecars beside the corresponding scene package, including `.actor`, `.sheath`, `.actorlight`, `.actororigins`, `.reflection` and `.swordmips`, where generated.
 
 Prepared menu exports now derive ambient and three named light terms from original scene resources. The generated direction now follows the active camera for the placed Prince. [Runtime and final-pixel checks](../docs/observations/2026-11-17-camera02-runtime-light.md) verify the calculation, its visible contribution in Vulkan and endpoint frame timings. [Receiver origins](../docs/observations/2026-11-17-receiver-origins.md) now follow Spine2 for the support and Head for the face; nine other components retain the Prince root. GOG final-pixel parity remains unresolved. See [source-light validation](../docs/observations/2026-11-17-prince-source-lights.md). Prepared balcony scenes additionally use an actor `.placement` sidecar. The latest export derives initial height from the source balcony collision triangle; the runtime applies that matrix to animated vertices. This is not a continuous collision solver. See [grounded integration and launch command](../docs/observations/2026-11-15-prince-grounded-integration.md).
 
 The sheath diagnostic caches its first cycle and retains controller state across subsequent body loops; fractional and backwards queries remain deterministic. See [native loop-state validation](../docs/observations/2026-11-15-prince-sheath-loop.md). To measure actor CPU cost independently of Vulkan, run `cargo run -p jade-assets --example actor_timing -- PATH_TO_PRINCE.actor`. See [performance evidence and scope](../docs/observations/2026-11-15-prince-performance.md).
 
-Development builds optimize `jade-assets` animation math while retaining debug checks. Optional bounded GPU/CPU profiling uses `OPENJADE_PROFILE_FRAMES=600`; `OPENJADE_PROFILE_PRESENT=fifo` or `immediate` enables an explicit comparison without changing saved settings. The viewer prints timings and exits. Unset these variables for ordinary use. GPU timestamps measure command execution, not physical display latency. See the performance evidence above for commands and limitations.
+Development builds optimize `jade-assets` animation math while retaining debug checks. Optional bounded GPU/CPU profiling uses `REJADE_PROFILE_FRAMES=600`; `REJADE_PROFILE_PRESENT=fifo` or `immediate` enables an explicit comparison without changing saved settings. The viewer prints timings and exits. Unset these variables for ordinary use. GPU timestamps measure command execution, not physical display latency. See the performance evidence above for commands and limitations.
 
 
 This diagnostic evaluates skeletal animation and skinning in Rust. It is not a playable character implementation or a general-purpose actor runtime.
@@ -328,13 +375,16 @@ The proposed separation of resource definitions, live instances, simulation and 
 - Keep rendering infrastructure independent of game-specific behavior where practical.
 - Distinguish verified original-engine behavior from independent implementation decisions.
 - Avoid adding speculative general-purpose systems before their requirements are established.
-- Preserve compatibility with supported older diagnostic packages where practical.
+- Generate new interchange packages using reJade signatures and extensions.
+- Preserve compatibility with supported historical OpenJade diagnostic packages where practical.
+- Keep runtime resource packages separate from private native reference fixtures.
+- Prefer reproducible resource preparation over undocumented dependencies on historical local reports.
 
 The long-term goal is to distinguish reusable Jade Engine functionality from game-specific implementations.
 
 ## Implemented systems
 
-OpenJade distinguishes between reusable engine infrastructure and implementations developed for individual games.
+reJade distinguishes between reusable engine infrastructure and implementations developed for individual games.
 
 **A system described as reusable is not necessarily validated across multiple Jade Engine titles.** Current native development and game-resource validation primarily use *Prince of Persia: The Sands of Time*.
 
@@ -344,9 +394,10 @@ These components form the foundation of the native Rust engine and are intended 
 
 #### Resource loading and package validation
 
-- Bounded loading of locally prepared OpenJade scene and interface packages.
-- Validation of supported package layouts, sizes and input boundaries.
-- Support for selected historical package versions and optional runtime sidecars.
+- Bounded loading of locally prepared reJade scene and interface packages.
+- Validation of supported package layouts, signatures, sizes and input boundaries.
+- Support for selected historical OpenJade signatures and package revisions.
+- Support for compatible mixed-generation scene, UI and sidecar packages.
 - Separation of offline resource preparation from native runtime loading.
 
 The current viewer doesn't directly load original game archives. BF/BIG extraction, POP-LZO decoding and resource-format research are handled by the repository's separate PowerShell 7.6 LTS, managed C# and Python research tools.
@@ -411,10 +462,10 @@ Their implementation doesn't imply compatibility with other Jade Engine titles.
 The experimental native menu includes:
 
 - Interactive main menu and supported option screens.
-- Local profile creation, selection and deletion.
+- Local profile creation, selection and deletion. Keep UI bundles in a writable private folder. The viewer prefers the sibling .rjmenu and reads .ojmenu only if the current entry is absent. Invalid, inaccessible or linked profiles fail startup. See [profile safeguards](../docs/formats/engine-native-ui-interchange.md).
 - Keyboard-binding label capture.
 - Gamma, texture filtering, window resolution and V-Sync settings.
-- Confirmation dialogs and persistent OpenJade configuration.
+- Confirmation dialogs and persistent reJade configuration.
 - Resolution-aware bitmap font selection.
 - Animated cursor and glow effects.
 
@@ -480,7 +531,7 @@ Compatibility requirements have not been established through the current native 
 
 Not implemented.
 
-Future research may investigate its resource formats, engine behavior and opportunities for reusing existing OpenJade infrastructure.
+Future research may investigate its resource formats, engine behavior and opportunities for reusing existing reJade infrastructure.
 
 ### Compatibility boundaries
 
@@ -494,7 +545,9 @@ For the project's compatibility objectives and roadmap, see the [main README](..
 
 ## Resource packages and sidecars
 
-The native viewer reads locally generated OpenJade interchange packages rather than directly loading an original game installation.
+The native viewer reads locally generated reJade interchange packages rather than directly loading an original game installation.
+
+The current reference package is organized under `reports/generated/tsot/`, with separate scene and native UI directories.
 
 The package readers validate supported layouts and input boundaries.
 
@@ -502,13 +555,33 @@ The package readers validate supported layouts and input boundaries.
 
 | Package | Purpose |
 | --- | --- |
-| `.ojscene` | Scene geometry, materials, textures and selected runtime scene data |
-| `.ojui` | Prepared menu sprites, fonts, interface assets and associated UI data |
-| `.ojmenu` | Local OpenJade menu profiles and persisted settings |
+| `.rjscene` | Scene geometry, materials, textures and selected runtime scene data |
+| `.rjui` | Prepared menu sprites, fonts, interface assets and associated UI data |
+| `.rjmenu` | Local reJade menu profiles and persisted settings |
+| `.rjsettings` | Optional external graphics settings bridge retained for research and regression testing |
 
-Selected historical package revisions remain readable for compatibility and regression testing.
+### Historical package compatibility
+
+reJade was originally developed under the name OpenJade. Its internal interchange signatures and primary package extensions were renamed during the 2026-12-12 migration.
+
+| Historical extension | Current extension |
+| --- | --- |
+| `.ojscene` | `.rjscene` |
+| `.ojui` | `.rjui` |
+| `.ojmenu` | `.rjmenu` |
+| `.ojsettings` | `.rjsettings` |
+
+Newly generated packages use the reJade naming conventions.
+
+Supported binary layouts retain their existing structural revisions. Interchange signatures use the `RJ` prefix instead of the historical `OJ` prefix.
+
+Selected historical signatures and package revisions remain readable for compatibility and regression testing. Compatible mixed-generation packages were also validated during the migration.
+
+The historical graphics settings bridge retains explicit compatibility with legacy settings files. New `.rjsettings` files use the `RJSET001` header, while explicitly selected `.ojsettings` files retain the historical `OJSET001` header.
 
 Not all features are available in older revisions.
+
+Historical research packages should be preserved without modifying their original filenames or binary signatures.
 
 ### Optional scene sidecars
 
@@ -516,24 +589,50 @@ Depending on the prepared scene, additional files may carry selected native-reso
 
 Examples include:
 
+**Environment and rendering**
+
 - `menu.leaf` and `menu.trunk` for verified native texture mip data.
 - `menu.rain` and `menu.splash` for particle emitters.
 - `menu.fog` for dynamic fog emitters.
-- `menu.flight` for mesh bird animation data.
+- `menu.flight` and `menu.birds` for supported bird animation and particle data.
 - `menu.pollen` for luminous particles.
 - `menu.fixtures` for fixture animation.
-- `.actor`, `.sheath` and `.actorlight` for Prince animation, constrained equipment and animated-normal lighting.
+- `menu.glow` for the supported glow effect parameters.
+- `menu.rido1` through `menu.rido4` for supported curtain deformation data.
+
+**Actor and equipment**
+
+- `.actor` for skeletal animation and skinning data.
+- `.sheath` for supported equipment constraints.
+- `.actorlight` and `.actororigins` for animated-normal lighting and receiver origins.
+- `.reflection` for supported sword reflection parameters.
+- `.swordmips` for verified native sword mipmaps.
 - `.placement` for a bounded actor vertex range and rigid scene placement.
+
+**Animation and movement**
+
 - `.idle` for optional source-backed Prince idle sequencing and the additional animation clip.
 - `.blend` for six validated original transition words (see [blend evidence](../docs/observations/2026-12-04-prince-locomotion-blend.md)).
+- `.step` for the optional action-16 start clip.
+- `.walk`, `.stop` and `.rest` for continuous source-clip playback.
+- `.release` for the measured action-3 keyboard-release branch.
+- `.turn7`, `.turn8` and `.turn10` for the supported stationary-turn sequence.
+- `.turn11`, `.turn12` and `.turn13` for the supported moving-turn and continuation sequence.
+- `.turn14` for the supported rapid-reversal sequence.
 
-- `.step` for the optional action-16 start clip; `.walk`, `.stop` and `.rest` together enable continuous source-clip playback. This does not implement the complete native locomotion controller.
+These sidecars support bounded diagnostic implementations. They do not constitute a complete native locomotion controller, collision solver or general-purpose actor runtime.
 
 See [actor sidecar formats](../docs/formats/actor-diagnostic-sidecars.md).
 
 Other effect or deformation sidecars may also be present, depending on the export.
 
 Keep required sidecars beside their associated scene package.
+
+Private native comparison fixtures are not part of the operational runtime package.
+
+For example, `.idleposes` contains native reference samples used by an optional Rust differential test. It is not required for normal viewer execution.
+
+Keep these validation resources separate from generated runtime packages where practical.
 
 Package versioning, binary layout details and exact sidecar requirements are documented in the [format specifications](../docs/formats/) and dated [research observations](../docs/observations/).
 
@@ -546,7 +645,7 @@ The viewer provides diagnostic and comparison options for the implemented render
 | `--probe` | Run the available adapter/device diagnostic |
 | `--validation` | Request available Vulkan validation checks |
 | `--smoke` | Run bounded automated viewer checks |
-| `--scene PATH` | Load a prepared OpenJade scene |
+| `--scene PATH` | Load a prepared reJade scene |
 | `--menu PATH` | Load a prepared native menu |
 | `--color-pipeline srgb` | Use the explicit sRGB comparison path |
 | `--color-pipeline legacy-unorm` | Use the stored-value color comparison path |
@@ -566,11 +665,17 @@ The filtering and color-processing modes are diagnostic comparisons, not necessa
 
 ### Legacy gamma bridge
 
-The separate Python menu simulation can communicate a diagnostic gamma value to older viewer configurations through an OpenJade `.ojsettings` file.
+The separate Python menu simulation can communicate a diagnostic gamma value to older viewer configurations through a reJade `.rjsettings` file.
 
-This workflow is retained for historical comparison and is not required by the current native menu.
+This workflow is retained for historical comparison and regression testing. It is not required by the current native menu.
+
+The migrated graphics settings bridge was validated on Windows on 2026-12-12, including preview, cancellation, confirmation, persistence, restoration of defaults and communication with the Vulkan viewer.
+
+Historical `.ojsettings` files remain supported by the corresponding compatibility workflow.
 
 Native menu bundles manage gamma directly and reject conflicting external settings control.
+
+Post-migration cross-platform validation of this bridge remains pending.
 
 See [gamma bridge research](../docs/observations/2026-10-28-gamma-bridge.md).
 
@@ -583,6 +688,9 @@ The project uses several complementary validation methods.
 | Rust unit tests | Validate package readers, data structures, calculations and supported behavior |
 | Synthetic fixtures | Exercise bounded inputs without requiring original game data |
 | Native differential comparisons | Compare selected calculations or decoded values against observed original-engine behavior |
+| Binary payload comparisons | Verify that regenerated interchange data remains identical when only package signatures change |
+| Historical package compatibility tests | Validate supported historical signatures and mixed-generation package loading |
+| Resource-generation integration tests | Validate selected offline preparation and export workflows |
 | Vulkan validation | Detect supported Vulkan API and resource-use errors |
 | GPU smoke tests | Exercise rendering, resizing, transitions and selected runtime paths |
 | Visual comparisons | Investigate differences between reconstructed and original-game output |
@@ -593,7 +701,13 @@ An error-free Vulkan run doesn't prove pixel accuracy, and a matching isolated c
 
 Test counts and results should always be associated with their execution date, environment and scope.
 
-Recorded validation details and reproducible research procedures are available in the [developer guide](../README-dev.md#testing-and-validation) and [dated observations](../docs/observations/).
+Recorded validation details and research procedures are available in the [developer guide](../README-dev.md#testing-and-validation) and [dated observations](../docs/observations/).
+
+Post-migration Windows results are documented under [reJade migration validation](../README-dev.md#rejade-migration-validation).
+
+The default Rust workspace test suite passed 90 tests during this migration. An additional 34 tests remained ignored because they require specific source resources or private native comparison fixtures.
+
+The current reference menu package and native UI were regenerated and compared against their historical equivalents, with 37 identical binary payloads.
 
 The separate research toolchain underwent cross-platform validation on 2026-11-26, covering PowerShell syntax checks, synthetic tests, original game resources, selected Python workflows and optional Ghidra static analysis.
 
@@ -607,7 +721,7 @@ Major limitations include:
 
 - No playable Sands of Time implementation.
 - No general-purpose level loading or gameplay runtime.
-- No player input, collision or interaction systems connected to gameplay.
+- Experimental keyboard-controlled actor movement only; no complete gameplay input, collision or interaction systems.
 - No functional native game-audio system.
 - No complete original game scripting runtime.
 - No general-purpose actor loader or completed character-controller system.
@@ -615,14 +729,17 @@ Major limitations include:
 - Incomplete original lighting, material, particle and postprocessing fidelity.
 - Incomplete synchronization of runtime effect activation, timing and random state.
 - Limited validation across hardware, drivers and operating systems.
-- Dependence on locally prepared resource packages for the current viewer.
+- Dependence on locally prepared reJade resource packages for the current viewer.
+- Resource-preparation workflows still depend on selected historical reports and private native captures.
+- No consolidated resource-preparation workflow from a clean checkout yet.
+- Post-migration Linux and macOS validation remains pending.
 
 The implementation and its limitations will evolve as further original-engine behavior is researched and validated.
 
 ## Technical references
 
 - [Developer guide](../README-dev.md) — setup, research workflows, testing and milestones.
-- [Format documentation](../docs/formats/) — native resource findings and OpenJade interchange formats.
+- [Format documentation](../docs/formats/) — native resource findings and reJade interchange formats.
 - [Research observations](../docs/observations/) — dated experiments, evidence and validation.
 - [Architecture decisions](../docs/decisions/) — recorded implementation choices.
 - [External research references](../references/) — documented prior work and provenance.
@@ -630,4 +747,4 @@ The implementation and its limitations will evolve as further original-engine be
 
 Original game files remain outside version control and must be legally obtained. The reference GOG tree is extracted with innoextract, not conventionally installed; see the [data-root boundary](../docs/decisions/0002-runtime-direction.md#environment-and-loading-boundary).
 
-OpenJade doesn't distribute proprietary game assets or original engine source code.
+reJade doesn't distribute proprietary game assets or original engine source code.

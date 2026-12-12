@@ -6,7 +6,7 @@ from PIL import Image
 
 def capture(viewer,scene,directory,seconds,disabled,effect="rain"):
     directory.mkdir()
-    env=dict(os.environ,OPENJADE_CAPTURE_SECONDS=str(seconds),VK_INSTANCE_LAYERS='VK_LAYER_LUNARG_screenshot',VK_SCREENSHOT_FRAMES='11,21',VK_SCREENSHOT_DIR=str(directory))
+    env=dict(os.environ,REJADE_CAPTURE_SECONDS=str(seconds),VK_INSTANCE_LAYERS='VK_LAYER_LUNARG_screenshot',VK_SCREENSHOT_FRAMES='11,21',VK_SCREENSHOT_DIR=str(directory))
     with (directory/'validation.txt').open('w') as log:
         proc=subprocess.Popen([str(viewer),'--scene',str(scene),'--color-pipeline','legacy-unorm','--validation',*(['--no-'+effect] if disabled else [])],cwd=directory,env=env,stdout=log,stderr=log)
         try:

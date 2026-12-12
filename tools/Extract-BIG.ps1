@@ -18,5 +18,5 @@
 param([Parameter(Mandatory)][string]$Path,[Parameter(Mandatory)][string]$Id,[Parameter(Mandatory)][string]$OutputDirectory)
 Set-StrictMode -Version 3.0
 $ErrorActionPreference='Stop'
-Import-Module (Join-Path $PSScriptRoot '../src/OpenJade.BIG.psm1')
-Export-OpenJadeBIGEntry @PSBoundParameters
+Import-Module (Join-Path $PSScriptRoot '../src/ReJade.BIG.psm1')
+Export-ReJadeBIGEntry @PSBoundParameters

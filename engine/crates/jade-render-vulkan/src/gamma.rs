@@ -249,7 +249,7 @@ impl GammaPass {
         }
         data[1024] = if value.is_some() { 1. } else { 0. };
         data[1025] = if self.srgb { 1. } else { 0. };
-        data[1026] = if std::env::var_os("OPENJADE_CAPTURE_GLOW_MASK").is_some() {
+        data[1026] = if std::env::var_os("REJADE_CAPTURE_GLOW_MASK").is_some() {
             1.
         } else {
             0.

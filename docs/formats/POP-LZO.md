@@ -1,6 +1,9 @@
 # POP block-envelope decoding
 
-Date: 2026-10-13. Scope: classic LZO1X and equal-size verbatim blocks within
+Initial specification: 2026-10-13.
+Last documentation review: 2026-12-12.
+
+Scope: classic LZO1X and equal-size verbatim blocks within
 recognized PC GOG POP envelopes. See [research provenance](../../references/lzo.md).
 
 ## Inputs and boundaries
@@ -51,7 +54,7 @@ probe continues to return CodecValidated=false because it does not decode.
 
 ## Implementation and tests
 
-PowerShell handles file paths, reports and framing. `src/OpenJade.Lzo1x.cs`
+PowerShell handles file paths, reports and framing. `src/ReJade.Lzo1x.cs`
 handles the byte-level decoder and is compiled locally by Add-Type on module
 import. No external codec DLL is needed for ordinary use. Restart PowerShell
 after changing that C# source, since loaded types cannot be replaced in-place.

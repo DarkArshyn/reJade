@@ -77,13 +77,13 @@ def export(capture, output, source, clamp=True, pixel_offset=.5):
     vertices=[corners[i] for i in (0,1,2,0,2,3)]+[values[int(i)] for i in ids]
     levels,texture_source=load_head_texture(source)
     texture=levels[0]
-    blob=bytearray(b'OJSCN003')+struct.pack('<4I13f',len(vertices),512,512,1,*camera)
+    blob=bytearray(b'RJSCN003')+struct.pack('<4I13f',len(vertices),512,512,1,*camera)
     blob+=np.asarray(vertices,dtype='<f4').tobytes()+texture.tobytes()+struct.pack('<I',2)
     for first,count,gain in [(0,6,1.),(6,1650,2.)]:
         blob+=struct.pack('<4I8f',first,count,0,1,1.,1.,0.,0.,1.,gain,0.,1.)
     blob+=struct.pack('<2I',512,512)
     output.mkdir(parents=True)
-    (output/'head.ojscene').write_bytes(blob)
+    (output/'head.rjscene').write_bytes(blob)
     Image.fromarray(texture).save(output/'head-texture.png')
     native=np.fromfile(capture/'mask-00-000-actor-head2.bgra',np.uint8).reshape(600,800,4)[:,:,[2,1,0]]
     Image.fromarray(native).save(output/'gog-reference.png')

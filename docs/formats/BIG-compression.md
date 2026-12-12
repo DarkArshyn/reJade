@@ -1,12 +1,15 @@
 # BIG payload compression assessment
 
-Date: 2026-10-09. Scope: local PC GOG BIG v37 payloads.
+Initial specification: 2026-10-09.
+Last documentation review: 2026-12-12.
+
+Scope: local PC GOG BIG v37 payloads.
 
 ## Hypothesis and provenance
 
 FulGerNet's [lzo.py](https://github.com/FulGerNet/pop-bf-lab/blob/76ac78a10751a08fda67e8d5f711171e6f2d9605/bf_lab/lzo.py)
 at revision `76ac78a10751a08fda67e8d5f711171e6f2d9605` describes a POP envelope
-around LZO blocks. OpenJade independently tests the size-pair and marker
+around LZO blocks. reJade independently tests the size-pair and marker
 hypothesis against archive bytes. No upstream decoder, DLL or engine source
 is imported. The referenced decoder has not been validated by this work.
 
@@ -38,8 +41,8 @@ be padding, zero-filled throughout, or safe to discard.
 
 ## Results and commands
 
-`Get-OpenJadeBlockEnvelope` inspects a seekable stream range and returns relative
-block offsets. `Get-OpenJadeBIGCompression` reads the archive index and exposes
+`Get-ReJadeBlockEnvelope` inspects a seekable stream range and returns relative
+block offsets. `Get-ReJadeBIGCompression` reads the archive index and exposes
 absolute archive offsets in its Blocks table. Inputs are read-only. Archive
 diagnostics prevent inspection. Prefixes and headers are read in bounded ranges;
 the archive hash still requires a full source read.
