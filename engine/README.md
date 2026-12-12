@@ -32,16 +32,16 @@ Windows remains the primary development and integration platform.
 
 Initial native Rust engine validation on Linux and macOS was successfully completed on **2026-11-14**.
 
-Following the project rename from OpenJade to reJade, the updated native engine and regenerated resource packages were validated on Windows on **2026-12-12**.
-
-Post-migration Linux and macOS validation remains pending.
+Following the reJade migration, native Rust workspace builds and default automated tests were successfully repeated from fresh checkouts on Windows, Linux and macOS on **2026-12-12**.
 
 | Platform | Validation scope |
 | --- | --- |
-| Windows x86_64 | Primary development and integration environment. Post-migration reJade validation completed on 2026-12-12 |
-| Linux x86_64 | Historical Rust workspace validation: **67 unit tests passed**. Menu and actor Vulkan rendering verified. Post-migration validation pending |
-| macOS ARM64 | Historical Rust workspace validation: **67 unit tests passed**. Menu and Prince rendering verified. Three runtime tests passed. Post-migration validation pending |
+| Windows x86_64 | Primary development and integration environment. Post-migration Vulkan runtime and clean-checkout validation completed |
+| Linux x86_64 | Historical Vulkan menu and actor rendering validation. Post-migration clean-checkout builds and automated tests passed |
+| macOS ARM64 | Historical Vulkan menu and Prince rendering validation. Post-migration native ARM64 builds and automated tests passed |
 | Linux ARM64 | Architectural validation on Raspberry Pi 4B, not a supported deployment target |
+
+Post-migration Vulkan runtime validation with regenerated resource packages remains pending on Linux and macOS.
 
 No Vulkan validation errors were reported during the recorded initial Linux x86_64 and macOS checks.
 
@@ -68,6 +68,57 @@ Strict Clippy validation remains blocked by 17 diagnostics reproduced against th
 For the complete migration results, including the research toolchain, see [reJade migration validation](../README-dev.md#rejade-migration-validation).
 
 These results do not establish original-game pixel parity, complete runtime fidelity or game playability.
+
+### Clean-checkout engine validation
+
+The published reJade Rust workspace was built and tested from fresh Git checkouts on **2026-12-12**, using commit `2c3dd02`.
+
+| Crate | Windows x86_64 | Linux x86_64 | macOS ARM64 | Ignored per platform |
+| --- | ---: | ---: | ---: | ---: |
+| `jade-assets` | 74 | 74 | 74 | 34 |
+| `jade-render` | 0 | 0 | 0 | 0 |
+| `jade-render-vulkan` | 11 | 11 | 11 | 0 |
+| `jade-viewer` | 9 | 9 | 9 | 0 |
+| **Total passed** | **94** | **94** | **94** | **34** |
+
+All three platforms passed Rust formatting checks, workspace checks, default workspace tests and native debug builds.
+
+Cargo.lock remained unchanged. No platform-specific source modifications were required.
+
+The macOS executable was verified as a native Mach-O ARM64 binary using `file` and `lipo`.
+
+These checks did not require original game resources or previously generated scene packages in the checkouts. Live Vulkan rendering was not tested during this campaign.
+
+See the [clean-checkout validation report](../docs/observations/2026-12-12-clean-checkout-validation.md).
+
+### Known macOS dependency warning
+
+Rust 1.100.0 reports a future incompatibility warning in the transitive dependency `block v0.1.6` on macOS ARM64.
+
+The affected declaration uses an uninhabited static type:
+
+```rust
+static _NSConcreteStackBlock: Class;
+```
+
+The dependency is introduced through the following chain:
+
+```text
+jade-viewer
+└── jade-render-vulkan
+    └── ash-window 0.13.0
+        └── raw-window-metal 0.4.0
+            └── cocoa 0.25.0
+                ├── block 0.1.6
+                └── cocoa-foundation 0.1.2
+                    └── block 0.1.6
+```
+
+The warning did not prevent compilation or automated test execution. A future Rust release may reject this declaration.
+
+Dependency maintenance is a separate follow-up objective. No dependency changes were made during the clean-checkout validation.
+
+See [Rust issue #74840](https://github.com/rust-lang/rust/issues/74840) for the underlying compiler diagnostic.
 
 ### Tested configurations
 
@@ -100,7 +151,11 @@ The separate research and resource-preparation toolchain has been migrated to **
 
 Its core workflows and selected Python workflows were validated on Windows x86_64, Linux x86_64 and macOS ARM64 on **2026-11-26**.
 
-The renamed reJade research toolchain was subsequently validated on Windows on **2026-12-12**. Post-migration Linux and macOS validation remains pending.
+Following the reJade migration, original-resource validation was repeated on Windows on **2026-12-12**.
+
+The published reJade research toolchain subsequently passed its public synthetic PowerShell/C# checks and default Python test suite on Windows x86_64, Linux x86_64 and macOS ARM64.
+
+Post-migration original-resource and integration workflow validation on Linux and macOS remains pending.
 
 PowerShell and Python are used for offline research and resource preparation. Neither is required to launch the native viewer when prepared scene and menu packages are available.
 
@@ -179,11 +234,15 @@ These instructions do not establish compatibility with every Linux distribution,
 
 ### macOS
 
-The tested macOS development environment uses:
+The recorded macOS development and validation environments used:
 
-- Rust/Cargo 1.99.1.
-- XCode Command Line Tools.
-- [LunarG Vulkan SDK 1.4.363.1](https://sdk.lunarg.com/sdk/download/1.4.363.1/mac/vulkansdk-macos-1.4.363.1.zip) with the KosmicKrisp Vulkan driver.
+- Rust/Cargo 1.99.1 for earlier validation and 1.100.0 for the 2026-12-12 clean-checkout campaign.
+- Xcode development tools.
+- [LunarG Vulkan SDK 1.4.363.1](https://sdk.lunarg.com/sdk/download/1.4.363.1/mac/vulkansdk-macos-1.4.363.1.zip) with the KosmicKrisp Vulkan driver for earlier runtime validation.
+
+The clean-checkout environment also exposed MoltenVK 1.4.2 and KosmicKrisp 26.2.99. Both implementations were enumerated successfully, but live rendering was not tested during that campaign.
+
+These versions describe recorded validation environments rather than mandatory exact dependency versions.
 
 Install the Xcode Command Line Tools:
 
@@ -241,24 +300,29 @@ Run the following commands from `engine/`.
 ### Workspace checks
 
 ```shell
-cargo fmt --all --check
-cargo check --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build --workspace
+cargo fmt --all -- --check
+cargo check --workspace --locked
+cargo test --workspace --locked
+cargo build --workspace --locked
 ```
 
-These commands check formatting, compilation, Clippy diagnostics, workspace tests and native build output.
+These commands check formatting, compilation, default workspace tests and native build output.
 
-They are instructions, not a claim that every command was executed successfully on every platform.
+All four commands completed successfully from fresh reJade checkouts on Windows x86_64, Linux x86_64 and macOS ARM64 on 2026-12-12.
 
-Compilation, formatting, default workspace tests and native builds passed during the Windows reJade migration validation.
+Strict lint validation can be performed separately:
 
-Strict Clippy checks currently report known pre-migration diagnostics.
+```shell
+cargo clippy --workspace --all-targets --locked -- -D warnings
+```
+
+Strict Clippy checks remain affected by 17 previously recorded diagnostics. They were not repeated during the clean-checkout campaign.
+
+On macOS, the recorded Rust 1.100.0 toolchain also reports a non-blocking future incompatibility warning in the transitive dependency `block v0.1.6`.
 
 Ignored tests require explicitly prepared source resources, native reference samples or other private fixtures. Inspect their individual requirements before execution.
 
-For platform-specific test results, see [Platform support](#platform-support) and [reJade migration validation](#rejade-migration-validation).
+For platform-specific test results, see [Platform support](#platform-support), [reJade migration validation](#rejade-migration-validation) and [Clean-checkout engine validation](#clean-checkout-engine-validation).
 
 ### Vulkan diagnostic viewer
 
@@ -705,7 +769,13 @@ Recorded validation details and research procedures are available in the [develo
 
 Post-migration Windows results are documented under [reJade migration validation](../README-dev.md#rejade-migration-validation).
 
-The default Rust workspace test suite passed 90 tests during this migration. An additional 34 tests remained ignored because they require specific source resources or private native comparison fixtures.
+The default Rust workspace test suite passed 90 tests during the initial Windows reJade migration.
+
+The subsequent clean-checkout validation passed 94 Rust tests on each platform: Windows x86_64, Linux x86_64 and macOS ARM64.
+
+An additional 34 tests remained ignored on each platform because they require specific source resources or private native comparison fixtures.
+
+See [Clean-checkout engine validation](#clean-checkout-engine-validation) for the latest public workspace test results.
 
 The current reference menu package and native UI were regenerated and compared against their historical equivalents, with 37 identical binary payloads.
 
@@ -732,7 +802,8 @@ Major limitations include:
 - Dependence on locally prepared reJade resource packages for the current viewer.
 - Resource-preparation workflows still depend on selected historical reports and private native captures.
 - No consolidated resource-preparation workflow from a clean checkout yet.
-- Post-migration Linux and macOS validation remains pending.
+- Post-migration Linux and macOS Vulkan runtime validation with regenerated resource packages remains pending.
+- A macOS-specific transitive Rust dependency (`block v0.1.6`) produces a future incompatibility warning under Rust 1.100.0.
 
 The implementation and its limitations will evolve as further original-engine behavior is researched and validated.
 

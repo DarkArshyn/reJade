@@ -18,7 +18,9 @@ However, reJade is not intended to remain limited to a single game. Its long-ter
 
 The project emphasizes documented reverse engineering, independently implemented systems, technical accuracy and the preservation of the original gaming experience.
 
-Windows remains the primary development platform. Initial native engine validation has been performed on Linux and macOS, alongside cross-platform validation of selected research and resource-preparation workflows. The renamed reJade implementation was subsequently revalidated on Windows on 2026-12-12. Broader cross-platform support remains experimental.
+Windows remains the primary development platform. Native engine builds, default automated tests and synthetic research-tool checks have been validated from fresh reJade checkouts on Windows x86_64, Linux x86_64 and macOS ARM64 on 2026-12-12.
+
+Earlier validation also covered selected Vulkan rendering and resource-preparation workflows. Broader cross-platform runtime support remains experimental.
 
 Game resources must come from the user's own legally obtained game files and are not distributed here. A conventional installation is not required for offline resource research.
 
@@ -120,7 +122,7 @@ Each game may require additional research into engine versions, proprietary reso
 
 ## Current status
 
-**An experimental native Rust/Vulkan menu prototype is available. Initial cross-platform validation has been performed on Windows, Linux and macOS, followed by post-migration reJade validation on Windows. The game is not playable.**
+**An experimental native Rust/Vulkan menu prototype is available. Native builds and public automated tests have been validated from fresh reJade checkouts on Windows, Linux and macOS. Broader runtime validation remains experimental. The game is not playable.**
 
 The current implementation focuses on reconstructing the main menu and its surrounding 3D environment from Prince of Persia: The Sands of Time.
 
@@ -169,8 +171,7 @@ The research and resource-preparation toolchain targets PowerShell 7.6 LTS.
 Its core workflows were validated across Windows x86_64, Linux x86_64 and
 macOS ARM64 using a common source version on 2026-11-26.
 
-The renamed reJade research toolchain was subsequently revalidated on Windows
-on 2026-12-12.
+Following the reJade migration, original-resource validation was repeated on Windows on 2026-12-12. Public synthetic checks and default Python tests subsequently passed from fresh checkouts on Windows, Linux and macOS.
 
 ## Prototype preview
 
@@ -210,8 +211,8 @@ See the [native prototype workflow](README-dev.md#native-menu-workflow) and the 
 
 | Area | Available today | Main limit |
 | --- | --- | --- |
-| Native engine | Historical Rust/Vulkan validation on Windows, Linux and macOS; post-migration Windows validation | Post-migration Linux and macOS validation pending; broader hardware and driver coverage remains experimental |
-| Research tools | Synthetic tests, original game resource validation, independent DDS comparisons and selected Python workflows across three platforms; post-migration Windows validation | Selected formats, resources and workflows only |
+| Native engine | Native Rust builds and default tests validated from fresh reJade checkouts on Windows, Linux and macOS; historical Vulkan runtime validation on all three platforms | Post-migration Linux and macOS runtime validation remains pending; broader hardware and driver coverage remains experimental |
+| Research tools | Synthetic PowerShell/C# checks and default Python tests validated from fresh reJade checkouts on all three platforms; historical original-resource validation | Selected formats, resources and workflows only |
 | Static analysis | Historical Ghidra Headless validation on Windows, Linux and macOS; targeted post-migration camera analysis on Windows | Selected analysis workflows only; platform-specific dependencies are required |
 
 ## Development approach
@@ -337,10 +338,34 @@ and extensions while preserving supported historical package compatibility.
 The PowerShell checks include 398 synthetic checks. The optional native miniLZO
 differential comparison was not repeated.
 
-Post-migration Linux and macOS validation remains pending.
+Post-migration Linux and macOS runtime validation with regenerated resource packages remains pending. Subsequent clean-checkout build and automated test results are documented separately below.
 
 See the [complete migration validation results](README-dev.md#rejade-migration-validation)
 for the detailed scope and known limitations.
+
+### Clean-checkout cross-platform validation
+
+On **2026-12-12**, the published reJade implementation was independently cloned, built and tested on Windows, Linux and macOS.
+
+All three campaigns used commit `2c3dd02` without original game resources or previously generated resource packages in the checkouts.
+
+| Validation | Windows x86_64 | Linux x86_64 | macOS ARM64 |
+| --- | ---: | ---: | ---: |
+| PowerShell/C# synthetic checks | 398 | 398 | 399 |
+| Python unit tests | 222 | 222 | 222 |
+| Rust workspace tests | 94 | 94 | 94 |
+| Ignored Rust tests requiring private fixtures | 34 | 34 | 34 |
+| Rust formatting checks | Passed | Passed | Passed |
+| Native Rust workspace build | Passed | Passed | Passed |
+| Final Git working tree | Clean | Clean | Clean |
+
+The additional macOS PowerShell check includes five exact RGBA comparisons against Pillow, enabled through an explicitly selected Python interpreter.
+
+No source changes or Cargo dependency changes were required between platforms.
+
+These results establish build and automated test portability within the tested environments. They do not establish complete game compatibility, visual fidelity or reproducible resource preparation from original game files.
+
+See the [clean-checkout validation report](docs/observations/2026-12-12-clean-checkout-validation.md) for tested environments, procedures, warnings and limitations.
 
 ### Scope and limitations
 

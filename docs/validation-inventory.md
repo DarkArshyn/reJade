@@ -1,7 +1,9 @@
 # Validation inventory, 2026-12-12
 
 See [developer commands](../README-dev.md#testing-and-validation).
-Counts below describe the Windows pre-publication follow-up. Discovery, assertions and passes are distinct.
+This inventory records the Windows pre-publication follow-up, the subsequent clean-checkout cross-platform validation and the current automated test inventory.
+
+Discovery counts, assertions, executed tests and passes are distinct.
 
 Historical pass counts are recorded in the [migration log](observations/2026-12-12-rejade-migration.md).
 
@@ -21,6 +23,40 @@ match unrelated files. Prefer constructing synthetic fixtures in tests.
 If a reviewed synthetic file must be tracked, use a narrow path exception
 after provenance review rather than weakening the global exclusions.
 
+## Clean-checkout cross-platform validation
+
+Validated on 2026-12-12 using commit
+`2c3dd02eb44bb79eb4b4b4e360fb0fd4ad3d553e`.
+
+| Platform | PowerShell/C# checks | Python tests | Rust tests passed | Rust tests ignored |
+| --- | ---: | ---: | ---: | ---: |
+| Windows x86_64 | 398 | 222 | 94 | 34 |
+| Manjaro Linux x86_64 | 398 | 222 | 94 | 34 |
+| macOS ARM64 | 399 | 222 | 94 | 34 |
+
+All final campaigns completed without test failures.
+
+The additional macOS PowerShell check covered five exact synthetic DDS
+RGBA comparisons against Pillow through an explicitly selected Python
+interpreter.
+
+Windows and Unix platform-specific profile protection tests passed on
+their respective platforms.
+
+All three native Rust workspace builds succeeded without source or
+Cargo.lock changes.
+
+The macOS build produced a non-blocking future incompatibility warning
+in the transitive dependency `block v0.1.6` under Rust 1.100.0.
+
+The 34 ignored Rust tests still require private resources, prepared
+packages or native reference data.
+
+Live Vulkan rendering, original-resource validation and private fixture
+coverage were outside the scope of this campaign.
+
+See the [complete validation report](observations/2026-12-12-clean-checkout-validation.md).
+
 ## Default and optional suites
 
 * Keep 64 `tests/test_*.py` modules, 222 test methods and 222 discovered
@@ -29,20 +65,27 @@ after provenance review rather than weakening the global exclusions.
   bounded evidence, menu tests cover state, projection, effects and
   exports, Prince tests isolate animation, resources and grounding.
   Keep malformed data and rejected hypotheses as regression cases.
-* Keep 11 tests/Test-*.ps1 suites under PowerShell 7.6 with managed
+* Keep 11 `tests/Test-*.ps1` suites under PowerShell 7.6 with managed
   decoders. Historical synthetic / inclusive original check totals:
   BF 68/150, BIG 33/38, compression 25/34, extraction 37/42,
   DDS 36/101, MFT 34/59, text preview 14/39, MGM 54/73, links
-  30/44, POP-LZO 44/46, DAT 23/26. Thus 398 public checks or 652
-  with private resources. Preserve archive boundaries separately from
-  decompression. Compare-DDSReference.py adds a Pillow oracle.
+  30/44, POP-LZO 44/46, DAT 23/26. Thus 398 baseline public checks
+  or 652 with private resources in the recorded campaign.
+  Preserve archive boundaries separately from decompression.
+  Compare-DDSReference.py adds a Pillow oracle.
+  The optional synthetic Pillow comparison adds one counted check
+  covering five exact RGBA comparisons, increasing the public total
+  to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 128 Rust tests compiled across 24 files on Windows, 94 default candidates,
-  34 private. Default tests exercise CPU logic including renderer math,
-  window policy, parsing and state. A workspace build needs its shader
-  toolchain. Live Vulkan validation is separate. Windows is the migration
-  baseline. Recheck Linux and macOS before claiming post-rename parity.
+* Keep 128 Rust tests compiled across 24 files in the Windows inventory,
+  with 94 default tests and 34 ignored tests requiring private fixtures.
+  Default tests exercise CPU logic including renderer math, window
+  policy, parsing and state. A workspace build needs its shader
+  toolchain. The public Rust workspace suite has been validated from
+  fresh reJade checkouts on Windows x86_64, Linux x86_64 and macOS ARM64,
+  with 94 passing tests and 34 ignored tests per platform on 2026-12-12.
+  Live Vulkan validation and private fixture coverage remain separate.
 
 | engine/ path | Test attributes | Ignored |
 |---|---:|---:|

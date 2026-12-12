@@ -9,9 +9,9 @@ This document describes the current development workflows and points to dated ev
 ## Development environment
 
 - Windows remains the primary development and integration platform.
-- The Rust engine has undergone native build, test and Vulkan validation on Windows, Linux and macOS. Following the reJade migration, the updated implementation has been revalidated on Windows. Post-migration Linux and macOS validation remains pending. See [Platform and tool validation](#platform-and-tool-validation).
+- The Rust engine has undergone native build, test and Vulkan validation on Windows, Linux and macOS. Following the reJade migration, native builds and default automated tests were successfully repeated from fresh checkouts on all three platforms on 2026-12-12. See [Platform and tool validation](#platform-and-tool-validation).
 - PowerShell 7.6 LTS is the required research shell, replacing Windows PowerShell 5.1.
-- Core PowerShell research workflows and selected Python workflows have been validated on Windows x86_64, Linux x86_64 and macOS ARM64. The renamed reJade research toolchain has subsequently been validated on Windows.
+- Core PowerShell/C# research workflows and selected Python workflows have been validated on Windows x86_64, Linux x86_64 and macOS ARM64. The published reJade implementation subsequently passed its public synthetic and default Python test suites on all three platforms.
 - Rust/Cargo, ash, winit and Vulkan are used for the native engine. Platform-specific build requirements are documented in [engine/README.md](engine/README.md#prerequisites).
 - The Vulkan SDK provides `glslc` for shader compilation. Khronos validation layers can be enabled for runtime checks.
 - Python with Pillow and NumPy supports research and exports; tkinter is used by the separate Python menu simulation.
@@ -169,7 +169,55 @@ Strict Clippy validation remains blocked by 17 diagnostics also reproduced again
 
 The current locally generated reference package is located under `reports/generated/tsot/`.
 
-Post-migration Linux and macOS validation remains pending. These results do not establish original-game pixel parity, complete runtime fidelity or game playability.
+Post-migration clean-checkout builds and default automated tests have subsequently been validated on Linux and macOS. Runtime validation with regenerated reJade packages on these platforms remains pending.
+
+These results do not establish original-game pixel parity, complete runtime fidelity or game playability.
+
+### Clean-checkout cross-platform validation
+
+The published reJade implementation was validated on **2026-12-12** from three independent fresh Git checkouts.
+
+Reference commit: `2c3dd02eb44bb79eb4b4b4e360fb0fd4ad3d553e`.
+
+#### Validated environments
+
+| Component | Windows x86_64 | Manjaro Linux x86_64 | macOS ARM64 |
+| --- | --- | --- | --- |
+| Operating system | Windows build 26100 | Manjaro rolling, Linux 6.18.63-3 | macOS 27.2.1 |
+| Filesystem | NTFS | F2FS | APFS |
+| PowerShell | 7.6.11 | 7.6.9 | 7.6.6 |
+| .NET runtime | 10.0.16 | 10.0.14 | 10.0.12 |
+| Python | 3.15.0 | 3.14.10 | 3.15.2 |
+| NumPy | 2.5.4 | 2.5.4 | 2.5.5 |
+| Pillow | 12.3.0 | 13.0.0 | 13.0.0 |
+| Tk | 9.0 | 8.6 | 9.0 |
+| Rust | 1.99.1 | 1.99.1 | 1.100.0 |
+| Cargo | 1.99.1 | 1.99.1 | 1.100.0 |
+| LLVM | 23.1.1 | 23.1.1 | 23.1.5 |
+| Rust host | x86_64-pc-windows-msvc | x86_64-unknown-linux-gnu | aarch64-apple-darwin |
+
+#### Validation results
+
+| Validation | Windows | Linux | macOS |
+| --- | ---: | ---: | ---: |
+| PowerShell/C# synthetic checks | 398 | 398 | 399 |
+| Python unit tests | 222 | 222 | 222 |
+| Rust workspace tests | 94 | 94 | 94 |
+| Ignored Rust tests | 34 | 34 | 34 |
+| Native workspace compilation | Passed | Passed | Passed |
+| Rust formatting | Passed | Passed | Passed |
+| Git integrity | Passed | Passed | Passed |
+| Tracked files | 529 | 529 | 529 |
+| Cargo.lock changes | None | None | None |
+| Final working tree | Clean | Clean | Clean |
+
+The macOS campaign initially encountered missing NumPy and Pillow dependencies. A dedicated Python virtual environment resolved all import errors without source changes. The macOS DDS suite additionally performed five exact RGBA comparisons against Pillow. This optional comparison was not enabled during the Windows and Linux clean-checkout campaigns.
+
+Rust profile protection tests passed on all three platforms, including Windows-specific file locking and directory junction checks, and Unix-specific dangling symbolic link checks.
+
+The original game resources and previously generated research packages were absent from the fresh checkouts. Existing system dependencies and global tool caches were available.
+
+See the [detailed validation report](docs/observations/2026-12-12-clean-checkout-validation.md) for warnings, procedures and limitations.
 
 ### Scope and limitations
 
@@ -194,7 +242,7 @@ The table describes **implementation scope**, not original-game fidelity. A veri
 | Scene and camera | Reconstructed Sands of Time menu scene, texture/material paths, Camera02 nine-second baked transition | Original runtime scripting, full render-state and lighting parity unverified |
 | Scene effects | Selected animated UVs, palms, curtains, rain/splash, birds/flies, pollen, fog, cursor glow, fixtures and partial postprocessing | Native timing/random-state synchronization and full effect composition unresolved |
 | Prince diagnostics | Original-resource animation/skinning, equipment, lighting, sword reflection, Camera02-linked idle sequencing and experimental keyboard-controlled locomotion with selected source-backed transitions and turning actions | General collision response, complete native action selection, remaining secondary controllers and gameplay are incomplete |
-| Platform coverage | Windows primary; historical Rust/Vulkan and PowerShell 7.6 LTS validation on Windows, Linux and macOS; post-migration reJade validation on Windows | Post-migration Linux and macOS validation pending; selected hardware, formats and workflows only |
+| Platform coverage | Windows primary; historical runtime and research validation on Windows, Linux and macOS; post-migration clean-checkout builds and public automated tests passed on all three platforms | Post-migration Linux and macOS runtime validation remains pending; selected hardware, formats and workflows only |
 
 **Validation vocabulary:**
 - `implemented` = present within a specified scope
@@ -272,7 +320,7 @@ The canonical [architecture direction and roadmap](docs/decisions/0002-runtime-d
 | Prince actor diagnostics | Prepared skeletal/equipment/idle preview; native locomotion and collision research | [Understanding / implementation / validation matrix](docs/decisions/0002-runtime-direction.md#prince-research-boundary); property-table provenance and contact response coverage |
 | Core game systems | Not playable; no general gameplay runtime or native archive loader | Progress from bounded source-backed control to a menu loaded from original data, then a first playable area |
 | Other games | Objectives only | Independent version/resource/runtime research for each title |
-| Cross-platform | Historical Windows/Linux/macOS Rust and PowerShell 7.6 LTS validation; post-migration reJade validation completed on Windows | Repeat post-migration validation on Linux and macOS; extend coverage of resource preparation and integration workflows |
+| Cross-platform | Native builds and public automated tests validated from fresh reJade checkouts on Windows x86_64, Linux x86_64 and macOS ARM64 | Repeat post-migration Vulkan runtime validation on Linux and macOS; extend resource-preparation and integration coverage; address platform-specific dependency maintenance |
 | Resource preparation and reproducibility | Current reference menu and actor packages regenerated with reJade exporters; binary payload parity verified against historical packages | Consolidate preparation workflows, remove operational dependencies on historical reports and provide a documented clean-checkout workflow |
 
 There is no reliable overall completion percentage, release date or guaranteed schedule. Test counts and resource coverage are not proxies for overall engine completeness.
@@ -286,18 +334,27 @@ See the [validation inventory](docs/validation-inventory.md) for private fixture
 From `engine/`:
 
 ```shell
-cargo fmt --all --check
-cargo check --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo build --workspace
+cargo fmt --all -- --check
+cargo check --workspace --locked
+cargo test --workspace --locked
+cargo build --workspace --locked
+```
+
+Strict lint validation can be performed separately:
+
+```shell
+cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
 These commands are *instructions*, not claims that every check ran on every platform.
 
-The recorded Linux and macOS results come from the **2026-11-14** validation. Post-migration Windows results are documented under [reJade migration validation](#rejade-migration-validation).
+The default Rust workspace checks, tests and builds were successfully executed from fresh reJade checkouts on Windows, Linux and macOS on 2026-12-12.
 
-Strict Clippy checks currently report known pre-migration diagnostics. Compilation, formatting and default workspace tests passed during the reJade migration.
+Each platform passed 94 tests, with 34 additional tests intentionally ignored because they require private fixtures.
+
+Strict Clippy validation remains blocked by 17 previously recorded diagnostics. It was not repeated as part of the clean-checkout campaign.
+
+On macOS, Rust 1.100.0 reported a future incompatibility warning in the transitive dependency `block v0.1.6`. Compilation and automated tests remain functional with the tested dependency versions.
 
 Ignored tests require explicitly prepared source resources, native reference samples or other private fixtures. Inspect their individual requirements before execution.
 
@@ -333,7 +390,18 @@ Get-ChildItem -LiteralPath ./tests -File -Filter 'Test-*.ps1' | Sort-Object Name
 
 Each test suite runs in a separate PowerShell process. All exit codes must be zero.
 
-The common source version validated on 2026-11-26 passed 398 synthetic checks across eleven test suites on Windows, Linux and macOS.
+The baseline synthetic campaign performs 398 checks across eleven PowerShell suites.
+
+This result was obtained on all three platforms during the 2026-11-26 validation, and on Windows and Linux during the 2026-12-12 clean-checkout campaign. The macOS clean-checkout campaign additionally enabled the optional Pillow comparison, resulting in 399 checks.
+
+An additional independent DDS comparison can be enabled by explicitly selecting a Python interpreter with Pillow installed. Configure `$pythonPath` as described in [Research tool setup](#research-tool-setup):
+
+```powershell
+pwsh -NoProfile -File ./tests/Test-DDSPreview.ps1 -PythonPath $pythonPath
+```
+With this optional comparison enabled, the DDS suite performs 37 synthetic checks instead of 36, including five exact RGBA comparisons against Pillow.
+
+This produces an inclusive total of 399 PowerShell/C# synthetic checks when combined with the other ten suites.
 
 #### Tests with original game resources
 
@@ -390,9 +458,9 @@ From the repository root, using the Python interpreter configured in [Research t
 & $pythonPath -c "import ast; from pathlib import Path; files=[p for root in ('src','tests','tools') for p in Path(root).rglob('*.py')]; [ast.parse(p.read_bytes(),filename=str(p)) for p in files]; print(f'PASS: {len(files)} Python files parsed successfully')"
 ```
 
-The default Python unit-test discovery workflow passed **216 tests** on Windows during the reJade migration on 2026-12-12.
+During the initial reJade migration on 2026-12-12, the default Python unit-test discovery workflow passed 216 tests on Windows, and all 187 Python source, test and tool files passed syntax validation.
 
-All 187 Python source, test and tool files also passed syntax validation.
+The subsequent clean-checkout validation passed **222 tests on each platform**: Windows x86_64, Linux x86_64 and macOS ARM64.
 
 Integration scripts are separate from the default unit-test discovery workflow. They may require original game resources, locally generated packages, private native captures or a working Vulkan environment.
 
@@ -676,6 +744,27 @@ For GUI workflows, verify that tkinter can open a window:
 ```
 
 Keep `$pythonPath` available in the PowerShell session for the commands documented below.
+
+A repository-local virtual environment may also be used. The `.venvs/` directory is excluded from version control.
+
+The macOS ARM64 clean-checkout validation used the following commands from the repository root:
+
+```shell
+python3 -m venv .venvs/rejade
+source .venvs/rejade/bin/activate
+python -m pip install --only-binary=:all: numpy pillow
+python -m pip check
+```
+
+When using this activated environment from PowerShell, select its Python interpreter explicitly:
+
+```powershell
+$pythonPath = (Get-Command python -ErrorAction Stop).Source
+```
+
+The binary-only installation succeeded with Python 3.15.2, NumPy 2.5.5 and Pillow 13.0.0 on Apple Silicon.
+
+Binary package availability may vary with the Python version, operating system and architecture.
 
 ### Managed C# components
 
