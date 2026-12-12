@@ -79,8 +79,13 @@ personal screenshot path. Since the pre-publication fix, Screens uses
 the explicit extracted menu root or checkout-relative
 `reports/POPData-extracted/menu`. Both UI exporters and the complete
 simulation still require menus-assets but do not consult experiment.json.
-The earlier menu_viewer, options_viewer and styled_menu_pages prototype
-paths remain report-dependent. Preserve old reports and verify inputs.
+The prototype still needs experiment.json. menu_report.py matches
+MGM basenames across Windows and POSIX path styles. menu_viewer and
+options_viewer read the selected extraction and verify SHA-256 against
+that metadata. Pass --asset-root (PowerShell -AssetRoot) to override the
+same checkout-relative default. An invalid override fails without trying
+the historical path. styled_menu_pages only compares report and catalog
+hashes. Retain generated layouts, images and fonts with their reports.
 
 The assembly glob in `assemble_prince_balcony.py:45–48` can copy unrelated
 same-stem files and retain legacy headers on copied sidecars. Stage only
@@ -132,7 +137,7 @@ exchange encoding for later direct loading and other games.
 | When | Scope and dependency | Risk and reason | Validation and acceptance |
 |---|---|---|---|
 | Before publication, high | Review candidate tree and .gitignore with current untracked files | Sidecars and virtual environments outside ignored roots could leak | Dry-run paths, diff checks and binary review. Include replacements and docs only, no private artifacts |
-| After, high | build_menu_pages.py and prototype tools with extracted BF assets | Screenshot dependency and historical report paths in older viewers | Rebuild menus-assets without inherited reports and compare the complete UI |
+| After, high | build_menu_pages.py and prototype tools with extracted BF assets | Screenshot dependency and generated report requirements | Rebuild menus-assets without inherited reports and compare the complete UI |
 | After, high | export_prince_preview.py, prince_actor_lighting.py, assemble_prince_balcony.py with verified BIG inputs | Hidden capture dependencies and excess copies | Allowlist sidecars, test missing markers and isolate minimal inputs. Require equivalent 37 payloads and no unrelated files |
 | After, medium | Profile portability checks | Filesystem semantics differ | Replay protection tests on Linux and macOS, including dangling links |
 | After, medium | tests, jade-assets and tools with fixture manifest | False passes or loss of independent comparisons | Preserve test names, reject empty references, separate package and native jobs, log missing fixtures |

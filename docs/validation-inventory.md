@@ -59,7 +59,7 @@ See the [complete validation report](observations/2026-12-12-clean-checkout-vali
 
 ## Default and optional suites
 
-* Keep 64 `tests/test_*.py` modules, 222 test methods and 222 discovered
+* Keep 66 `tests/test_*.py` modules, 228 test methods and 228 discovered
   cases. No game inputs or live GPU expected. Use Python with NumPy,
   Pillow and Tk imports available. Camera and balcony parsers exercise
   bounded evidence, menu tests cover state, projection, effects and
@@ -123,54 +123,61 @@ and outputs. Keep src importable. Use private data and fresh directories,
 including writable copies for pose writers. These are not clean-clone
 checks. CPU image comparisons need no live GPU even when the evidence
 came from one. Tk needs a display. Vulkan runs need a viewer, driver,
-validation support and usually Windows paths. Verify portability separately.
+validation support and, for PPM capture, the LunarG screenshot layer.
+See [Windows integration results](observations/2026-12-12-integration-workflows.md).
 
 | Subject | Inputs and options | Runtime | Recommendation |
 |---|---|---|---|
 | actor_head_texture | source capture baseline | CPU | Research-only |
-| actor_head_vulkan | scene reference output --viewer | Vulkan | Parameterize |
+| actor_head_vulkan | scene reference output --viewer | Vulkan | Keep |
 | actor_light_terms | captures | CPU | Research-only |
 | ambient_shader | capture scene | CPU | Research-only |
 | camera02_generated_light | capture output | CPU | Research-only |
 | cursor_fog | captures menu textures | CPU | Research-only |
-| effects_style | report | Tk CPU | Parameterize |
+| effects_style | report [--asset-root] | Tk CPU | Keep |
 | fog_cursor_lifecycle | captures menu scene mgm | CPU | Research-only |
-| gamma_bridge | fixed OJ paths | Tk Vulkan | Parameterize |
+| gamma_bridge | --scene --menu --report --output [--asset-root] [--viewer] [--settings-format] | Tk Vulkan | Keep |
 | generated_light_pixels | source poses output --viewer --profile | Vulkan | Keep |
 | hangfire_modifiers | capture menu | CPU | Research-only |
 | light_contributions | captures sources | CPU | Research-only |
 | light_receivers | captures sources --previous | CPU | Research-only |
-| menu_additive | scene output | Vulkan | Parameterize |
-| menu_blur | scene output --viewer | Vulkan | Parameterize |
+| menu_additive | scene output --viewer | Vulkan | Keep |
+| menu_blur | scene output --viewer | Vulkan | Keep |
 | menu_fauna | capture_root | CPU | Research-only |
 | menu_vegetation | scene capture_directory | CPU | Research-only |
-| menu_widgets | report | Tk CPU | Parameterize |
+| menu_widgets | report | Tk CPU | Keep |
 | prince_animation | capture package output --sources | CPU | Research-only |
 | prince_attachments | capture output --sources | CPU | Research-only |
-| prince_balcony | menu actor merged source capture | CPU | Research-only |
-| prince_balcony_poses | scene output --viewer | Vulkan | Parameterize |
+| prince_balcony | menu actor merged source capture output | CPU | Research-only |
+| prince_balcony_poses | scene output --viewer | Vulkan | Keep |
 | prince_lighting | package --sources | CPU | Keep |
 | prince_resources | capture --sources --output | CPU | Research-only |
 | prince_scene_lights | source capture output | CPU | Research-only |
 | prince_sheath | capture output --sources | CPU | Research-only |
-| prince_vulkan | scene output --viewer --seconds | Vulkan | Parameterize |
+| prince_vulkan | scene output --viewer --seconds | Vulkan | Keep |
 | rain_appearance | directory | CPU | Research-only |
-| rain_vulkan | scene output --viewer --effect | Vulkan | Parameterize |
+| rain_vulkan | scene output --viewer --effect | Vulkan | Keep |
 | receiver_origins | capture manifest output | CPU | Research-only |
 | splash_appearance | directory | CPU | Research-only |
 | sword_material_slots | capture manifest | CPU | Research-only |
 | sword_mips | capture manifest | CPU | Research-only |
 | sword_reflection | capture manifest --camera | CPU | Research-only |
 
-Parameterize executable/report locations before automation. Keep separate
-widget focus and styling assertions. Gamma bridge lines 12–16 target
-historical effects, texture and UI reports. Preserve initial UI coverage
-because the native menu rejects `--settings`. Research-only rows depend on
-bounded captures. Consolidate common capture and pixel loaders while
-retaining each distinct comparison. Keep `check_native_ui_resources.py`
-for v3 pixels and add a separate v4 cursor test. Replace reliance on
-assert-only success under optimized Python with explicit failure reporting
-before treating scripts as unattended gates. No retirement proposed.
+The eight viewer integrations accept an optional --viewer. The default
+is the checkout's engine/target/debug/jade-viewer (.exe on Windows).
+All require a new output directory below reports/ without parent traversal
+or redirected paths. Choose a fresh name on retries. The ten updated
+integration entry points reject optimized Python because assertions are
+part of their checks. Other research scripts may still rely on assertions.
+
+Keep separate widget focus and styling checks. Gamma requires UI0001
+and a matching scene, while sprite menus reject --settings. See the
+[bridge contract](formats/graphics-settings-interchange.md).
+The vegetation check also requires the scene's matching manifest.json
+and independent plant-motion-clock.bin and plant-motion-vb.bin.
+Keep check_native_ui_resources.py for v3 RGBA checks. The new
+test_native_cursor.py covers only the v4 wire encoding. Research-only
+rows still depend on bounded evidence. No retirement proposed.
 
 ## Ignored Rust matrix
 

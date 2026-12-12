@@ -5,14 +5,14 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from integration_prince_vulkan import verify
+from viewer_paths import input_file, new_output, parse_viewer
 import argparse
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('source',type=Path,help='Prepared menu folder')
-parser.add_argument('poses',type=Path,help='Decoded Camera02 poses JSON')
+parser.add_argument('poses',type=input_file,help='Decoded Camera02 poses JSON')
 parser.add_argument('output',type=Path)
-parser.add_argument('--viewer',type=Path,required=True)
 parser.add_argument('--profile',action='store_true')
-args=parser.parse_args();source=args.source;out=args.output;out.mkdir(parents=True,exist_ok=False)
+args=parse_viewer(parser);source=args.source
 poses=json.loads(args.poses.read_text(encoding='utf-8'));viewer=args.viewer
 scene_candidates=[
     source/name
@@ -22,6 +22,7 @@ scene_candidates=[
 if len(scene_candidates)!=1:
     raise ValueError('Expected exactly one scene package')
 scene_name=scene_candidates[0].name
+out=new_output(args.output)
 assert {0,4.5,9}.issubset({p['time'] for p in poses['poses']})
 results=[]
 for time in [0,4.5,9]:

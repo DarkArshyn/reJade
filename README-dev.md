@@ -476,7 +476,7 @@ The Rust viewer draws the reconstructed menu over the 3D scene in one window. It
 
 ### Preparing assets
 
-Read the [resource dependency map](docs/resource-preparation.md) first. Pass the extracted menu directory with `--asset-root`. Both UI exporters and the complete simulation use this directory for pop4common.mgm and texture/. If omitted, they use reports/POPData-extracted/menu relative to the source checkout. They never select a path from experiment.json. To replay a historical extraction, specify its root explicitly. The separate prototype viewer still uses report metadata.
+Read the [resource dependency map](docs/resource-preparation.md) first. Pass the extracted menu directory with `--asset-root`. Both UI exporters and the complete simulation use this directory for pop4common.mgm and texture/. If omitted, they use reports/POPData-extracted/menu relative to the source checkout. They never select a path from experiment.json. To replay a historical extraction, specify its root explicitly. The separate prototype viewer uses the same asset root and checks MGM hashes against report metadata.
 
 The following is an **existing-report workflow**, not a clean-clone build recipe.
 
@@ -941,7 +941,7 @@ Copy-Item -LiteralPath $pages -Destination (Join-Path $prototype 'menus-assets')
 Run the GUI smoke tests:
 
 ```powershell
-pwsh -NoProfile -File ./tools/Show-MenuPrototype.ps1 -ReportDirectory $prototype -PythonPath $pythonPath -SmokeTest
+pwsh -NoProfile -File ./tools/Show-MenuPrototype.ps1 -ReportDirectory $prototype -PythonPath $pythonPath -AssetRoot $menu -SmokeTest
 pwsh -NoProfile -File ./tools/Show-MenuSimulation.ps1 -ReportDirectory $prototype -PythonPath $pythonPath -AssetRoot $menu -SmokeTest
 ```
 
@@ -961,6 +961,17 @@ The Python/Tk simulation is a **historical research/reference interface**, separ
 The prototype and complete simulation were validated on Windows, Linux and macOS during the PowerShell 7.6 migration.
 
 The optional legacy gamma bridge is not required for native menu settings.
+For its private integration check, select a [compatible initial UI and scenery](docs/observations/2026-12-12-integration-workflows.md).
+Run from the checkout root with the simulation report and extracted menu
+prepared above. Use --viewer for a non-default build and --settings-format
+ojsettings for historical settings. Never pass a personal profile.
+
+```powershell
+$scene = Read-Host 'Path to compatible scenery'
+$initial = Read-Host 'Path to UI0001 bundle'
+$gammaOutput = Join-Path $PWD "reports/gamma-$([Guid]::NewGuid().ToString('N'))"
+& $pythonPath ./tests/integration_gamma_bridge.py --scene $scene --menu $initial --report $prototype --asset-root $menu --output $gammaOutput
+```
 
 The migrated `.rjsettings` bridge was validated on Windows on 2026-12-12, including preview, cancellation, confirmation, persistence, restoration of defaults and communication with the Vulkan viewer.
 
@@ -970,7 +981,7 @@ From the repository root, using the Python interpreter configured in [Research t
 
 ```powershell
 $reportDirectory = Read-Host 'Path to the generated menu prototype report'
-./tools/Show-MenuPrototype.ps1 -ReportDirectory $reportDirectory -PythonPath $pythonPath
+./tools/Show-MenuPrototype.ps1 -ReportDirectory $reportDirectory -PythonPath $pythonPath -AssetRoot ./reports/POPData-extracted/menu
 ```
 
 To launch the complete simulation:

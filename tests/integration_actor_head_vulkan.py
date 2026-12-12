@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from viewer_paths import new_output, parse_viewer, scene_file, input_file
 import subprocess
 import time
 
@@ -11,7 +12,7 @@ from PIL import Image, ImageDraw
 
 
 def verify(scene, reference, output, viewer):
-    output.mkdir(parents=True, exist_ok=False)
+    output = new_output(output)
     env=dict(os.environ,REJADE_CAPTURE_SECONDS='0',VK_INSTANCE_LAYERS='VK_LAYER_LUNARG_screenshot',
              VK_SCREENSHOT_FRAMES='11,21',VK_SCREENSHOT_DIR=str(output.resolve()))
     with (output/'validation.txt').open('w') as log:
@@ -60,7 +61,6 @@ def verify(scene, reference, output, viewer):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('scene',type=Path);parser.add_argument('reference',type=Path);parser.add_argument('output',type=Path)
-    parser.add_argument('--viewer',type=Path,default=Path(__file__).resolve().parents[1]/'engine/target/debug/jade-viewer.exe')
-    args=parser.parse_args()
+    parser.add_argument('scene',type=scene_file);parser.add_argument('reference',type=input_file);parser.add_argument('output',type=Path)
+    args=parse_viewer(parser)
     print(json.dumps(verify(args.scene,args.reference,args.output,args.viewer),indent=2))

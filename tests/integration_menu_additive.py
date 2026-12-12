@@ -1,14 +1,15 @@
 """GPU check of masked additive chain followed by the current-frame blur."""
 import argparse,json,os
 from pathlib import Path
+from viewer_paths import new_output, parse_viewer, scene_file
 import numpy as np
 from PIL import Image
 from integration_menu_blur import capture,sample,q,reconstruct,composite
 from reconstruct_menu_additive import reconstruct as pyramid, composite as add
 p=argparse.ArgumentParser(description=__doc__)
-p.add_argument("scene",type=Path);p.add_argument("output",type=Path)
-a=p.parse_args();out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
-viewer=Path(__file__).resolve().parents[1]/"engine/target/debug/jade-viewer.exe"
+p.add_argument("scene",type=scene_file);p.add_argument("output",type=Path)
+a=parse_viewer(p);out=new_output(a.output)
+viewer=a.viewer
 before=capture(viewer,a.scene.resolve(),out/"off",True)
 os.environ["REJADE_CAPTURE_GLOW_MASK"]="1"
 try: mask=capture(viewer,a.scene.resolve(),out/"mask",True)

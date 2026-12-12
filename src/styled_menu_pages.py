@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import simpledialog
 from PIL import ImageTk
 from menu_scene import Scene,MenuState
+from menu_report import reported_mgm
 
 
 class StyledMenuPages:
@@ -12,7 +13,7 @@ class StyledMenuPages:
         self.directory=Path(directory)
         self.scene=Scene(self.directory/'menus-assets')
         report=json.loads((self.directory/'experiment.json').read_text(encoding='utf-8-sig'))
-        common=next(i for i in report['Inputs'] if Path(i['Path']).name.lower()=='pop4common.mgm')
+        common = reported_mgm(report, 'pop4common.mgm')
         if self.scene.catalog['source_sha256'].lower()!=common['SHA256'].lower():
             raise ValueError('Menu assets do not match the prototype report.')
         self.model=MenuState(self.scene.catalog)

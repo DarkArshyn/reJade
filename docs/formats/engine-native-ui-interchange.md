@@ -108,7 +108,7 @@ These are 15 little-endian finite f32 values, in order:
 * Four triples of frame index and two image alpha values in [0,255].
   The first index is zero and indices strictly increase.
 
-`src/export_native_menu.py:15–103` copies the last 28136 bytes of
+`src/export_native_menu.py` (export and cursor_track_bytes) copies the last 28136 bytes of
 an initial UI bundle after checking its magic and camera count. It
 derives two synchronized linear tracks from pop4common.mgm CURSOR,
 scales the first rectangle by 800/640 and 600/480 and adds test.dds.
@@ -118,7 +118,8 @@ See `engine/crates/jade-assets/src/native_ui.rs:229–398` for the
 component tolerance 0.001. The 541 samples are mandatory. The atlas
 and sprite totals above describe this export only. The revision-3
 wide-image test and `tests/check_native_ui_resources.py` do not cover
-the new cursor tail.
+the new cursor tail. `tests/test_native_cursor.py` checks the 60-byte
+encoding with synthetic MGM keyframes, independently of pixel checks.
 
 ## RJMNU001 — independent local menu preferences
 

@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from viewer_paths import new_output, parse_viewer, scene_file
 import subprocess
 import sys
 import time
@@ -53,9 +54,8 @@ def capture(viewer,scene,directory,disabled,additive=False):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("scene",type=Path);p.add_argument("output",type=Path)
-    p.add_argument("--viewer",type=Path,default=Path(__file__).resolve().parents[1]/"engine/target/debug"/("jade-viewer.exe" if os.name=="nt" else "jade-viewer"))
-    a=p.parse_args();out=a.output.resolve();out.mkdir(parents=True,exist_ok=False)
+    p.add_argument("scene",type=scene_file);p.add_argument("output",type=Path)
+    a=parse_viewer(p);out=new_output(a.output)
     before=capture(a.viewer.resolve(),a.scene.resolve(),out/"off",True)
     after=capture(a.viewer.resolve(),a.scene.resolve(),out/"on",False)
     blurred=reconstruct(q(sample(before,512,512)))[-1]

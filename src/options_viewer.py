@@ -1,5 +1,5 @@
 """MGM-backed research navigation. Widgets and transitions are experimental."""
-import hashlib
+from menu_report import read_mgm, reported_mgm
 import json
 from pathlib import Path
 import tkinter as tk
@@ -7,14 +7,9 @@ import xml.etree.ElementTree as ET
 from PIL import Image,ImageTk
 
 
-def load_options(directory):
+def load_options(directory, asset_root=None):
     report=json.loads((directory/'experiment.json').read_text(encoding='utf-8-sig'))
-    entry=next(i for i in report['Inputs'] if Path(i['Path']).name.lower()=='pop4common.mgm')
-    raw=Path(entry['Path']).read_bytes()
-    if hashlib.sha256(raw).hexdigest().upper()!=entry['SHA256'].upper():
-        raise ValueError('Common MGM changed since report generation.')
-    if b'<!DOCTYPE' in raw.upper():
-        raise ValueError('Unsupported document declaration.')
+    raw = read_mgm(report, 'pop4common.mgm', asset_root)
     return parse_options(raw)
 
 
@@ -57,8 +52,8 @@ class EffectsModel:
 
 
 class OptionsWindow:
-    def __init__(self,parent,directory,on_close):
-        self.data=load_options(directory)
+    def __init__(self,parent,directory,on_close,*,asset_root=None):
+        self.data=load_options(directory, asset_root)
         self.directory=directory
         self.model=EffectsModel(self.data['groups'])
         self.on_close=on_close
@@ -123,7 +118,7 @@ class OptionsWindow:
         folder=self.directory/'effects-assets'
         layout=json.loads((folder/'layout.json').read_text())
         report=json.loads((self.directory/'experiment.json').read_text(encoding='utf-8-sig'))
-        common=next(i for i in report['Inputs'] if Path(i['Path']).name.lower()=='pop4common.mgm')
+        common = reported_mgm(report, 'pop4common.mgm')
         if layout['source_sha256'].lower()!=common['SHA256'].lower():
             raise ValueError('Effects layout belongs to a different MGM revision.')
         self.variables={g['name']:tk.StringVar(value=self.model.values[g['name']] or '') for g in self.data['groups']}

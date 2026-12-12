@@ -1,7 +1,7 @@
 """Interactive research viewer. Input behavior is experimental, not game logic."""
 import argparse
 import json
-import hashlib
+from menu_report import read_mgm
 import xml.etree.ElementTree as ET
 from pathlib import Path
 import tkinter as tk
@@ -21,16 +21,11 @@ def state_for(index, selected, hover, pressed, disabled=False):
     return 'SELECTED' if index == selected else 'ENABLED'
 
 
-def load_state_colors(directory):
+def load_state_colors(directory, asset_root=None):
     experiment=json.loads((directory/'experiment.json').read_text(encoding='utf-8-sig'))
     documents={}
     for name in ('pop4mainmenu.mgm','pop4common.mgm'):
-        entry=next(item for item in experiment['Inputs'] if Path(item['Path']).name.lower()==name)
-        raw=Path(entry['Path']).read_bytes()
-        if hashlib.sha256(raw).hexdigest().upper()!=entry['SHA256'].upper():
-            raise ValueError('MGM changed since prototype generation: '+name)
-        if b'<!DOCTYPE' in raw.upper():
-            raise ValueError('Document type declarations are unsupported.')
+        raw = read_mgm(experiment, name, asset_root)
         documents[name]=ET.fromstring(raw)
     page=documents['pop4mainmenu.mgm'].find(".//PAGE[NAME='P_MainMenu']")
     colors=[]
@@ -85,7 +80,8 @@ def load_assets(directory):
 
 
 class Viewer:
-    def __init__(self, root, directory):
+    def __init__(self, root, directory, *, asset_root=None):
+        self.asset_root = asset_root
         self.root = root
         self.directory = directory
         self.options_window = None
@@ -95,7 +91,7 @@ class Viewer:
         self.pressed = None
         self.closed = False
         self.key_down = None
-        self.colors = load_state_colors(directory)
+        self.colors = load_state_colors(directory, asset_root)
         root.title('reJade - experimental menu viewer')
         root.resizable(False, False)
         self.canvas = tk.Canvas(root, width=800, height=600, highlightthickness=0)
@@ -221,7 +217,8 @@ class Viewer:
             if self.options_window is None:
                 self.reset_input()
                 window_class=StyledMenuPages if (self.directory/'menus-assets'/'catalog.json').exists() else OptionsWindow
-                self.options_window=window_class(self.root,self.directory,self.options_closed)
+                options = {'asset_root': self.asset_root} if window_class is OptionsWindow else {}
+                self.options_window=window_class(self.root,self.directory,self.options_closed, **options)
             return 'break'
         self.status.set('Simulated action: '+row['text']+' ['+row['name']+']. No game action performed.')
         return 'break'
@@ -240,11 +237,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('report', type=Path)
     parser.add_argument('--smoke-test', action='store_true')
+    parser.add_argument('--asset-root', type=Path, help='Extracted menu directory')
     args = parser.parse_args()
+    if args.smoke_test and not __debug__:
+        parser.error('Smoke tests require Python assertions.')
     root = tk.Tk()
     if args.smoke_test:
         root.withdraw()
-    viewer = Viewer(root, args.report)
+    viewer = Viewer(root, args.report, asset_root=args.asset_root)
     if args.smoke_test:
         root.update()
         viewer.navigate(-1)

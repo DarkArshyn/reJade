@@ -1,4 +1,5 @@
 """Real widget bounds, shared state and pointer/keyboard interaction checks."""
+import argparse
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -7,7 +8,17 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
 from menu_scene import Scene,MenuState
 from styled_menu_pages import StyledMenuPages
 
-report=Path(sys.argv[1]);scene=Scene(report/'menus-assets');state=MenuState(scene.catalog)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('report', type=Path)
+args = parser.parse_args()
+if not __debug__:
+    parser.error('Validation requires Python assertions.')
+report = args.report
+for item in ('experiment.json', 'menus-assets/catalog.json'):
+    if not (report / item).is_file():
+        parser.error(f'Missing {report / item}')
+
+scene=Scene(report/'menus-assets');state=MenuState(scene.catalog)
 assert state.slider('effects','ResolutionSlider',500)==10
 assert state.slider('advanced','ResolutionSlider')==10
 assert state.slider('keyboard','MouseSlider',-20)==0

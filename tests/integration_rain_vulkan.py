@@ -1,6 +1,7 @@
 """Local GPU check: deterministic rain poses and visible contribution, not fidelity proof."""
 import argparse,json,os,subprocess,time
 from pathlib import Path
+from viewer_paths import new_output, parse_viewer, scene_file
 import numpy as np
 from PIL import Image
 
@@ -33,10 +34,9 @@ def capture(viewer,scene,directory,seconds,disabled,effect="rain"):
     return result
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('scene',type=Path);p.add_argument('output',type=Path)
-    p.add_argument('--viewer',type=Path,default=Path(__file__).resolve().parents[1]/'engine/target/debug/jade-viewer.exe')
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('scene',type=scene_file);p.add_argument('output',type=Path)
     p.add_argument('--effect',choices=['rain','splashes','birds','flight','pollen','fog'],default='rain')
-    a=p.parse_args();out=a.output.resolve();out.mkdir(parents=True,exist_ok=False);rows=[]
+    a=parse_viewer(p);out=new_output(a.output);rows=[]
     for seconds in ((0,4,8,12) if a.effect=='flight' else (0,1,2)):
         off=capture(a.viewer.resolve(),a.scene.resolve(),out/f'{seconds}-off',seconds,True,a.effect)
         on=capture(a.viewer.resolve(),a.scene.resolve(),out/f'{seconds}-on',seconds,False,a.effect)

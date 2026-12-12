@@ -9,6 +9,28 @@ from simulation_screens import Screens
 from menu_scene import Font
 
 
+def cursor_track_bytes(text):
+    """Encode the two synchronized MGM alpha tracks for UI revision 4."""
+    start=text.index('<CURSOR>');end=text.index('</CURSOR>',start)+len('</CURSOR>')
+    cursor=ET.fromstring(text[start:end]);rate=float(cursor.findtext('FRAMERATE'))
+    children=cursor.findall('./CHILDREN/IMAGE')
+    tracks=[]
+    for child in children:
+        keys=child.findall('./KEYFRAMES/KEYFRAME')
+        assert all(k.findtext('INTERPOLATION')=='Linear' for k in keys)
+        assert all(len({k.findtext('COLOR'+str(i)) for i in range(1,5)})==1 for k in keys)
+        assert keys[-1].findtext('./ACTIONS/GotoFrame/FRAMEIDX')=='0'
+        tracks.append([(float(k.findtext('IDX')),(int(k.findtext('COLOR1'))&0xffffffff)>>24) for k in keys])
+    assert len(tracks)==2 and len(tracks[0])==len(tracks[1])==4
+    assert [k[0] for k in tracks[0]]==[k[0] for k in tracks[1]]
+    first=children[0].find('./KEYFRAMES/KEYFRAME')
+    width=(float(first.findtext('RIGHT'))-float(first.findtext('LEFT')))*800/640
+    height=(float(first.findtext('BOTTOM'))-float(first.findtext('TOP')))*600/480
+    cursor_values=[rate,width,height]+[v for a,b in zip(*tracks) for v in (a[0],a[1],b[1])]
+
+    return struct.pack("<15f", *cursor_values)
+
+
 def export(report, legacy, output, fonts, *, asset_root=None):
     screens = Screens(report, asset_root=asset_root)
     # Reuse the already validated Camera02 samples, not the baked menu images.
@@ -43,23 +65,7 @@ def export(report, legacy, output, fonts, *, asset_root=None):
     add('cursor', screens.texture('officialcursor_alpha2_desaturated.dds'))
     add('cursor_glow', screens.texture('test.dds'))
     text=(screens.assets/'pop4common.mgm').read_text(encoding='utf-8-sig')
-    start=text.index('<CURSOR>');end=text.index('</CURSOR>',start)+len('</CURSOR>')
-    cursor=ET.fromstring(text[start:end]);rate=float(cursor.findtext('FRAMERATE'))
-    children=cursor.findall('./CHILDREN/IMAGE')
-    tracks=[]
-    for child in children:
-        keys=child.findall('./KEYFRAMES/KEYFRAME')
-        assert all(k.findtext('INTERPOLATION')=='Linear' for k in keys)
-        assert all(len({k.findtext('COLOR'+str(i)) for i in range(1,5)})==1 for k in keys)
-        assert keys[-1].findtext('./ACTIONS/GotoFrame/FRAMEIDX')=='0'
-        tracks.append([(float(k.findtext('IDX')),(int(k.findtext('COLOR1'))&0xffffffff)>>24) for k in keys])
-    assert len(tracks)==2 and len(tracks[0])==len(tracks[1])==4
-    assert [k[0] for k in tracks[0]]==[k[0] for k in tracks[1]]
-    first=children[0].find('./KEYFRAMES/KEYFRAME')
-    width=(float(first.findtext('RIGHT'))-float(first.findtext('LEFT')))*800/640
-    height=(float(first.findtext('BOTTOM'))-float(first.findtext('TOP')))*600/480
-    cursor_values=[rate,width,height]+[v for a,b in zip(*tracks) for v in (a[0],a[1],b[1])]
-
+    cursor_data = cursor_track_bytes(text)
     add('eax', screens.texture('eax.dds').resize((104, 33)))
     add('field', Image.new('RGBA', (2, 2), (65, 65, 65, 130)))
     for name in ('up', 'down'):
@@ -100,7 +106,7 @@ def export(report, legacy, output, fonts, *, asset_root=None):
     for atlas in atlases:
         raw = atlas.tobytes(); blob.extend(raw); blob.extend(bytes(512*512*4-len(raw)))
     blob.extend(data[-28136:])
-    blob.extend(struct.pack("<15f",*cursor_values))
+    blob.extend(cursor_data)
     output.mkdir(parents=True, exist_ok=False)
     (output/'menu.rjui').write_bytes(blob)
     (output/'manifest.json').write_text(json.dumps(dict(format='RJUI0004', font_sizes=sizes, logo_size=screens.logo.size, cursor_size=screens.texture('officialcursor_alpha2_desaturated.dds').size,

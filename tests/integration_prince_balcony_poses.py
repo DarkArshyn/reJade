@@ -8,11 +8,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from viewer_paths import new_output, parse_viewer, scene_file
 import subprocess
 from integration_prince_vulkan import verify
 
 def run(scene, output, viewer):
-    output.mkdir(parents=True, exist_ok=False)
+    output = new_output(output)
     results = {}
     for seconds in (0., 1., 2., 3.983333, 4.):
         results[str(seconds)] = verify(scene, output / f'pose-{seconds:g}', viewer, seconds)
@@ -32,8 +33,7 @@ def run(scene, output, viewer):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('scene', type=Path)
+    parser.add_argument('scene', type=scene_file)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--viewer', type=Path, default=Path(__file__).resolve().parents[1] / 'engine/target/debug/jade-viewer.exe')
-    args = parser.parse_args()
+    args = parse_viewer(parser)
     run(args.scene, args.output, args.viewer)
