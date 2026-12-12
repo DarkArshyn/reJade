@@ -42,7 +42,7 @@ Tool versions and platform requirements may vary. Consult the engine guide and [
 >
 > The current reference menu package uses `reports/generated/tsot/`.
 >
-> Some resource-preparation workflows still depend on previously generated research reports and private native captures. A fully reproducible preparation workflow from a clean checkout remains under development.
+> The experimental PC GOG recipe rebuilds UI4 from the archives. Full also needs historical Prince data. Older diagnostics can require additional reports.
 
 ## Platform and tool validation
 
@@ -263,7 +263,7 @@ Exporters currently require a combination of original game resources, decoded in
 
 The current reference package is organized under `reports/generated/tsot/`.
 
-A consolidated resource-preparation workflow is planned to reduce dependencies on historical reports, private working directories and manually prepared intermediate resources.
+Use the [experimental preparation workflow](docs/resource-preparation.md#rebuild-the-diagnostic-menu) to extract inputs, rebuild UI4, generate the merged scene with retained actor capture evidence and create isolated motion profiles.
 
 Output directories generally must be new and generated files belong under ignored `reports/`, never under `game/`.
 
@@ -321,11 +321,16 @@ The canonical [architecture direction and roadmap](docs/decisions/0002-runtime-d
 | Core game systems | Not playable; no general gameplay runtime or native archive loader | Progress from bounded source-backed control to a menu loaded from original data, then a first playable area |
 | Other games | Objectives only | Independent version/resource/runtime research for each title |
 | Cross-platform | Native builds and public automated tests validated from fresh reJade checkouts on Windows x86_64, Linux x86_64 and macOS ARM64 | Repeat post-migration Vulkan runtime validation on Linux and macOS; extend resource-preparation and integration coverage; address platform-specific dependency maintenance |
-| Resource preparation and reproducibility | Current reference menu and actor packages regenerated with reJade exporters; binary payload parity verified against historical packages | Consolidate preparation workflows, remove operational dependencies on historical reports and provide a documented clean-checkout workflow |
+| Resource preparation and reproducibility | Windows rebuilt all 37 files and verified eight profiles with the experimental recipe | Validate on Linux and macOS and replace the historical Prince capture dependency |
 
 There is no reliable overall completion percentage, release date or guaranteed schedule. Test counts and resource coverage are not proxies for overall engine completeness.
 
 ## Testing and validation
+
+The [Windows consolidation run](docs/observations/2026-12-12-consolidation-validation.md)
+covered 246 Python cases, 399 PowerShell checks with Pillow and 94 Rust
+tests. The 34 ignored Rust cases require separate, qualified runs.
+Repeat this candidate on native Linux and macOS before extending these results.
 
 See the [validation inventory](docs/validation-inventory.md) for private fixtures and individual ignored Rust tests.
 
@@ -476,6 +481,12 @@ The Rust viewer draws the reconstructed menu over the 3D scene in one window. It
 
 ### Preparing assets
 
+For a fresh destination use the [experimental PC GOG procedure](docs/resource-preparation.md#rebuild-the-diagnostic-menu).
+Run UI independently or supply the 94 historical Prince files for Full.
+Launch Full with its own menu/menu.rjscene and ui/menu.rjui. Copy the UI
+to a separate private folder before interactive testing to isolate profiles.
+The commands below illustrate individual stages with existing reports.
+
 Read the [resource dependency map](docs/resource-preparation.md) first. Pass the extracted menu directory with `--asset-root`. Both UI exporters and the complete simulation use this directory for pop4common.mgm and texture/. If omitted, they use reports/POPData-extracted/menu relative to the source checkout. They never select a path from experiment.json. To replay a historical extraction, specify its root explicitly. The separate prototype viewer uses the same asset root and checks MGM hashes against report metadata.
 
 The following is an **existing-report workflow**, not a clean-clone build recipe.
@@ -484,7 +495,7 @@ The current reJade exporters generate new `.rjscene` and `.rjui` packages from l
 
 Run from the repository root, replace report paths with your own prepared inputs and use new output directories. Do not overwrite historical research reports.
 
-A consolidated resource-preparation workflow remains under development.
+For a fresh build, follow the [menu recipe](docs/resource-preparation.md#rebuild-the-diagnostic-menu). The commands below remain useful for individual exports from earlier reports.
 
 Run these commands using PowerShell 7.6 LTS and the Python interpreter configured in [Research tool setup](#research-tool-setup).
 
@@ -512,7 +523,7 @@ $uiNativeOutput = Join-Path $exportRoot 'ui-native'
 >
 > This example prepares the menu environment and native UI, but does not assemble the complete animated Prince actor.
 >
-> Consolidating the complete resource dependency chain into a reproducible preparation workflow remains a development objective.
+> The remaining archive-only gap concerns the Prince. These individual commands do not execute the Full recipe.
 
 ### Launching the prepared viewer
 

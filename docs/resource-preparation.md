@@ -7,6 +7,77 @@ under `reports/generated/tsot`. A clone alone can run synthetic tests.
 cover only part of production. In particular, the scene command there
 prepares scenery before actor assembly. No archive-only rebuild is proven.
 
+## Rebuild the diagnostic menu
+
+Use PowerShell 7.6 from the repository root and the configured Python
+interpreter. The [v1 contract](formats/tsot-preparation-manifest.md)
+separates the fixed 22-step recipe from private paths. The original
+archives stay read-only. Use a fresh run ID. Run the blocks in order in one script. The second preference makes nonzero native exits terminating errors alongside PowerShell errors.
+
+~~~powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$idRun = [guid]::NewGuid().ToString('N')
+$root = (New-Item -ItemType Directory "reports/prepare-inputs-$idRun").FullName
+foreach ($id in 'FF000CB9','FF030FA9','FF05C7FE','FF0C0226') { & ./tools/Extract-BIG.ps1 -Path ./game/TSoT-GOG/prince.bf -Id "0x$id" -OutputDirectory "$root/$id-stored" | Out-Null; & ./tools/Expand-POPLzo.ps1 -Path "$root/$id-stored/$id.stored.bin" -OutputDirectory "$root/$id" | Out-Null }
+& ./tools/Extract-BF.ps1 -Path ./game/TSoT-GOG/POPData.BF -All -OutputDirectory "$root/bf" | Out-Null
+foreach ($size in 10,12,14,16,18,20,22,24,26,28,36,48) { & ./tools/Read-MFT.ps1 -Path "$root/bf/menu/fonts/atlantis mf regular $size.mft" -OutputDirectory "$root/fonts/$size" | Out-Null }
+$inputs = @{ menu = @{path="$root/FF000CB9/decoded.bin"}; assets = @{path="$root/bf/menu"}; fonts = @{path="$root/fonts"} }
+@{schema_version=1; inputs=$inputs} | ConvertTo-Json -Depth 5 | Set-Content "$root/ui.json" -Encoding utf8
+python src/prepare_tsot.py "$root/ui.json" "reports/prepare-ui-$idRun" --profile UI --plan
+python src/prepare_tsot.py "$root/ui.json" "reports/prepare-ui-$idRun" --profile UI
+~~~
+
+For UI alone, only the FF000CB9 iteration is necessary. For Full, set
+$actorCapture to the actual historical draw folder. The following example
+uses the retained directory described below. Keep its basename intact.
+
+~~~powershell
+$actorCapture = (Get-Item -LiteralPath 'reports/prince-source-inputs/captures/sword-reflectionb' -ErrorAction Stop).FullName
+$inputs.capture = @{path=$actorCapture}
+foreach ($id in 'FF030FA9','FF05C7FE','FF0C0226') { $inputs[$id.ToLowerInvariant()] = @{path="$root/$id/decoded.bin"} }
+@{schema_version=1; inputs=$inputs} | ConvertTo-Json -Depth 5 | Set-Content "$root/full.json" -Encoding utf8
+$run = "reports/prepare-full-$idRun"
+python src/prepare_tsot.py "$root/full.json" $run --plan
+python src/prepare_tsot.py "$root/full.json" $run
+python src/prepare_tsot.py "$run/menu" "reports/prepare-step-$idRun" --copy --profile Step
+python src/prepare_tsot.py "$run/menu" "reports/prepare-walk-$idRun" --copy --profile Walk
+~~~
+
+Check each native exit code and run.json before consuming outputs.
+Keep the manifest, paths and logs private. See the [validation matrix](validation-inventory.md#ignored-rust-matrix)
+for selecting exact tests. Never remove siblings from a complete package.
+
+### Executed dependencies
+
+1. BIG extraction and POP LZO expansion produce the decoded menu and
+   three actor inputs. BF extraction supplies the menu tree. Read-MFT
+   exports font.json, glyphs.csv and atlas.png per size. These manual
+   PowerShell steps preserve their own extraction records.
+2. The geometry and Camera02 branches independently consume FF000CB9.
+   The camera preview includes its own diagnostic assembly. Materials
+   consume scene.obj, scene.json, PNG stages, poses.json and FF000CB9.
+   Geometry uses yaw/pitch zero and 59.37908° vertical FOV. Export uses
+   time zero, animated UV, normal masonry fog and the decoded palm source.
+3. build_menu_pages calls Read-MFT and Export-DDSPreview with pwsh to
+   regenerate menus-assets under pages/. The initial UI uses this
+   catalog, extracted assets and the menu camera. UI4 uses those pages,
+   textures, MGM tracks, UI0001 camera tail and the separate font tree.
+   No historical experiment.json or comparison screenshot is needed for
+   this route. Research widgets and previews may have other prerequisites.
+4. The isolated actor requires three bundles and historical state.
+   Assembly joins scenery and actor with decoded placement and lighting.
+   Its menu glob only sees the checked scenery stage. Actor, sheath,
+   origins and effect siblings are copied from newly generated files.
+   Reflection, sword mips, actorlight, placement and scene are assembled.
+5. The isolated actor anchors idle and action exports. Step, walk, stop,
+   rest and release select actions 16, 4, 17, 1 and 3. Turn suffixes give
+   their action IDs. Blend reads source transition maps. These stages can
+   run independently of assembly. Final selection enforces cumulative
+   groups because Scene::load probes siblings. The prepared target
+   contains menu/menu.rjscene and ui/menu.rjui for Full. No profile,
+   native capture, comparison poses or validation mesh is installed.
+
 ## Dependency map
 
 All game inputs, extracted or decoded bytes, generated images, reports,
@@ -25,7 +96,7 @@ The following edges describe existing producers, not a single runnable job.
 | Camera | preview_camera02_transition.py source output, same bundle | poses.json and previews. Check matching source hash, first pose and [transition evidence](observations/2026-10-26-camera02-transition-preview.md) |
 | Environment | export_engine_materials.py geometry poses output --animate-uv --palm-source source | SCN005 plus [environment files](formats/environment-diagnostic-sidecars.md). Validate source agreement, layers, draw spans and sidecar bindings. export_engine_scene.py is an earlier SCN001 route |
 | UI metadata | Compare-MFTMenu.ps1 -AssetRoot … -ReferenceImage … -OutputDirectory … -PythonPath …, Export-MenuPages.ps1 -AssetRoot … -OutputDirectory … -PythonPath … → build_menu_pages.py | experiment.json and menus-assets/catalog.json with associated images and fonts. Screenshot comparison and documented text overrides belong to research. Verify the complete report composition separately |
-| Font atlases | Read-MFT.ps1 -Path … -OutputDirectory … for sizes 10,12,14,16,18,20,22,24,26,28,36,48 | Each size folder needs font.json and atlas.png. Check SizeWord and ASCII coverage in export_native_menu.py |
+| Font atlases | Read-MFT.ps1 -Path … -OutputDirectory … for sizes 10,12,14,16,18,20,22,24,26,28,36,48 | Each size folder needs font.json, glyphs.csv and atlas.png. Check SizeWord and ASCII coverage in export_native_menu.py |
 | Initial UI | export_engine_ui.py report source output --asset-root menu | UI0001 includes camera computed from 30000CF0/CF1 via decode_camera02_tracks and sample_camera02_animation. Check 541 samples |
 | Native UI | export_native_menu.py report initial-bundle output --fonts root --asset-root menu | UI0004 consumes camera tail, sprites, MGM tracks and fonts. Validate [cursor and dimensions](formats/engine-native-ui-interchange.md), scene agreement and exact EOF |
 | Actor | export_prince_animation.py capture output --sources decoded-files | Calls export_prince_preview, prepares isolated prince.rjscene, actor, sheath, lighting, origins and sword files. Check component hashes and bindings with integration_prince_resources.py |
@@ -105,15 +176,15 @@ of reports unreliable. Native events and GPU timings are measurements.
 Windows evidence does not establish portable paths, case, image rounding
 or shader builds on Linux or macOS.
 
-## Proposed preparation contract
+## Longer-term preparation contract
 
-Retain the existing README entry points. Start with a small declarative
-list of inputs, steps and expected outputs. Manual calls remain useful
-for diagnosis but leave implicit order and mixed directories. PowerShell
-can reuse archive modules directly. A thin Python driver is preferable
-once prerequisites are explicit because most downstream producers already
-use Python. Invoke PowerShell explicitly for archives and avoid a second
-decoder. A manifest records evidence, without implementing a build language.
+The [v1 driver](formats/tsot-preparation-manifest.md) covers downstream generation and verified profile copies. The following broader proposal remains future work.
+
+On Windows the fixed driver already rebuilds UI4 in a fresh destination,
+runs Full with the 94 historical Prince inputs and projects eight profiles.
+PowerShell handles extraction and font decoding outside the graph.
+The driver checks selected inputs again before reporting success.
+The archive-to-runtime proposal below would extend that boundary.
 Defer native replacements to the [runtime decision](decisions/0002-runtime-direction.md).
 
 Proposed inputs are game ID, edition, read-only game root, fresh output
@@ -142,14 +213,48 @@ exchange encoding for later direct loading and other games.
 | When | Scope and dependency | Risk and reason | Validation and acceptance |
 |---|---|---|---|
 | Before publication, high | Review candidate tree and .gitignore with current untracked files | Sidecars and virtual environments outside ignored roots could leak | Dry-run paths, diff checks and binary review. Include replacements and docs only, no private artifacts |
-| After, high | build_menu_pages.py and prototype tools with extracted BF assets | Screenshot dependency and generated report requirements | Rebuild menus-assets without inherited reports and compare the complete UI |
-| After, high | export_prince_preview.py, prince_actor_lighting.py, assemble_prince_balcony.py with verified BIG inputs | Hidden capture dependencies and excess copies | Allowlist sidecars, test missing markers and isolate minimal inputs. Require equivalent 37 payloads and no unrelated files |
-| After, medium | Profile portability checks | Filesystem semantics differ | Replay protection tests on Linux and macOS, including dangling links |
-| After, medium | tests, jade-assets and tools with fixture manifest | False passes or loss of independent comparisons | Preserve test names, reject empty references, separate package and native jobs, log missing fixtures |
-| After, medium | Optional preparation driver and local manifest after inputs stabilize | Stale cache, unsupported editions | Two clean roots, changed-input invalidation, no game writes, identical outputs, explicit blocked capture stages |
-| After, medium | engine and developer guides on Windows, Linux x86_64 and macOS ARM64 | Case, runtime and compiler drift | Record build, default tests, strict Clippy diagnostics, Vulkan smoke and interactive profile checks per host |
+| Before release | Native Linux and macOS | Case, toolchain and driver differences | Repeat public tests, preparation, profile isolation, private comparisons, Vulkan and interactive checks |
+| Later | Prince draw inputs | Full still requires historical evidence | Derive equivalent inputs from archives and compare all 37 files |
+| Later | Independent references | Incomplete idle pose conversion provenance | Preserve the separate native and Python comparisons and document conversion evidence |
 
 The final archive-only gate requires a clean clone and supported game files
 alone, with no inherited reports or captures. Until then label partial builds.
 Continue menu and Prince collision research, resource foundations, direct
 menu loading, first playable area and later game studies in roadmap order.
+
+## Reference roles
+
+The [independent reference campaign](observations/2026-12-12-independent-reference-validation.md)
+records the tested pairings and private paths. Read the columns as roles
+in these workflows. Some inputs serve more than one role.
+
+| Data and producer | Preparation consumer | Runtime consumer | Validation consumer and scope |
+|---|---|---|---|
+| Original PC GOG archives → extraction and decoding | Menu3D FF000CB9 and Prince bundles feed scene, mesh, motion and lighting tools | None directly here | Source checks and Python reconstruction share decoded resources |
+| Native actor draw bindings, state, constants and shader markers | export_prince_preview and prince_actor_lighting select geometry and material state, light parameters and fixed-material flags | Derived actorlight and scene only | Python RGB reuses those parameters. Separate animation-state draws check palettes. Keep capture identities distinct |
+| Isolated actor, sheath, actorlight and manifest from export_prince_animation | Assembly copies actor and sheath, adjusts lights and uses decoded placement. Idle and step exporters validate actor compatibility | Actor and relevant sidecars, never the manifest | Python positions share draw order and influence logic. Lighting uses exported weights and normals. Rust reads the paired actor |
+| Source actions, skeleton and transition maps → idle, step and movement blend exporters | Prepare complete groups for the selected profile | Actor movement and idle controllers | Turn and pelvis comparisons use the [profile ladder](observations/2026-12-12-prepared-package-tests.md). Observed release behavior informed channel selection |
+| Decoded menu → export_engine_materials via export_rain_controls, export_mesh_flight and export_fixture_controls | Source records, geometry, draw indices and weights | Scene, leaf and enabled effect siblings | Flight and particle tests use selected effect data. The separate fixture mesh repeats source bytes |
+| GOG idle rotations, controller, stages, decisions, selection and GPU matrices | No direct input to the motion exporters found | None | Actor and movement comparisons. Keep parent palettes, clocks and helper versions to audit derived files |
+| GOG modifier events, vertex buffers, descriptors, particles, flight rows and RNG/state streams | No direct input to the examined effect exporters found | None | Native replay and Mixed comparisons. Captured state conditions the predicted draw |
+| Python poses and lightingposes from integration scripts | No package requirement | None | Differential XYZ and RGB inputs. Preserve the reference generation separately from Rust output |
+| Logs, fit reports, integrity inventories and old research folders | Historical evidence unless an explicit dependency above applies | None | Traceability, never substitute outputs for missing native samples |
+
+For future separation, keep originals read-only, decoded inputs and
+capture-dependent preparation identifiable, and generated/tsot for runtime
+data. Retain historical reports and archive member paths. Keep optional
+comparisons as distinct logical sets, with fresh validation outputs per
+run. No directory move is required. A move of the actor capture must
+preserve its basename-derived file prefixes. A move of comparison data
+must preserve the actor sibling rules, fixture mesh filename and complete
+draw triplets or provide isolated copies. Redirect the corresponding
+[matrix variables](validation-inventory.md#ignored-rust-matrix). Do not
+stage comparison files through the broad menu assembly glob.
+
+Record original and decoded hashes, producer revision and options, ordered
+inputs, capture version and clock, derived reference lineage, package
+generation, required and excluded siblings, validation-only files,
+expected sample counts and output boundaries before automating this.
+Existing Python outputs can be reproduced with the retained inputs.
+Archive-only preparation, idle reference conversion and regeneration of
+the original capture sessions remain unverified.

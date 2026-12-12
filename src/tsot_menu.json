@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "target": "tsot-pc-gog-menu",
+  "steps": [
+    {"id": "geometry", "producer": "assemble_menu_scene", "needs": [], "inputs": ["menu"], "outputs": ["scene.obj", "scene.json", "scene.mtl"]},
+    {"id": "camera", "producer": "preview_camera02_transition", "needs": [], "inputs": ["menu"], "outputs": ["poses.json"]},
+    {"id": "scene", "producer": "export_engine_materials", "needs": ["geometry", "camera"], "inputs": ["menu"], "outputs": ["menu.rjscene", "menu.birds", "menu.fixtures", "menu.flight", "menu.fog", "menu.glow", "menu.leaf", "menu.pollen", "menu.rain", "menu.rido1", "menu.rido2", "menu.rido3", "menu.rido4", "menu.splash", "menu.trunk"]},
+    {"id": "actor", "producer": "export_prince_animation", "needs": [], "inputs": ["capture", "ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["prince.rjscene", "prince.actor", "prince.actorlight", "prince.actororigins", "prince.reflection", "prince.sheath", "prince.swordmips"]},
+    {"id": "pages", "producer": "build_menu_pages", "needs": [], "inputs": ["assets"], "outputs": ["catalog.json"]},
+    {"id": "initial", "producer": "export_engine_ui", "needs": ["pages"], "inputs": ["menu", "assets"], "outputs": ["menu.rjui"]},
+    {"id": "ui", "producer": "export_native_menu", "needs": ["pages", "initial"], "inputs": ["fonts", "assets"], "outputs": ["menu.rjui"]},
+    {"id": "merged", "producer": "assemble_prince_balcony", "needs": ["scene", "actor"], "inputs": ["menu"], "outputs": ["menu.rjscene", "menu.birds", "menu.fixtures", "menu.flight", "menu.fog", "menu.glow", "menu.leaf", "menu.pollen", "menu.rain", "menu.rido1", "menu.rido2", "menu.rido3", "menu.rido4", "menu.splash", "menu.trunk", "menu.actor", "menu.actorlight", "menu.actororigins", "menu.reflection", "menu.sheath", "menu.swordmips", "menu.placement", "actor-integration.json"]},
+    {"id": "step", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.step"]},
+    {"id": "walk", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.walk"]},
+    {"id": "stop", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.stop"]},
+    {"id": "rest", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.rest"]},
+    {"id": "blend", "producer": "export_prince_movement_blend", "needs": [], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.blend"]},
+    {"id": "release", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.release"]},
+    {"id": "turn7", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.turn7"]},
+    {"id": "turn8", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.turn8"]},
+    {"id": "turn10", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.turn10"]},
+    {"id": "turn11", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.turn11"]},
+    {"id": "turn12", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.turn12"]},
+    {"id": "turn13", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.turn13"]},
+    {"id": "turn14", "producer": "export_prince_step", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.turn14"]},
+    {"id": "idle", "producer": "export_prince_idle", "needs": ["actor"], "inputs": ["ff030fa9", "ff05c7fe", "ff0c0226"], "outputs": ["menu.idle"]}
+  ],
+  "profiles": {
+    "Base": [
+      "rjscene",
+      "actor",
+      "placement",
+      "leaf"
+    ],
+    "Step": [
+      "step"
+    ],
+    "Walk": [
+      "walk",
+      "stop",
+      "rest"
+    ],
+    "Blend": [
+      "blend"
+    ],
+    "Release": [
+      "release"
+    ],
+    "Stationary": [
+      "turn7",
+      "turn8",
+      "turn10"
+    ],
+    "Moving": [
+      "turn11",
+      "turn12",
+      "turn13"
+    ],
+    "Rapid": [
+      "turn14"
+    ]
+  }
+}

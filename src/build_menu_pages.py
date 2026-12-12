@@ -32,6 +32,14 @@ def resolve_asset_path(assets, relative):
     if not resolved.is_file():
         raise ValueError(f'Asset is not a file: {resolved}')
     return resolved
+
+
+def sprite_filename(area):
+    if not area or any(c in area for c in ('/', chr(92), ':', chr(0))):
+        raise ValueError(f'Invalid sprite area: {area!r}')
+    return 'sprite-' + area + '.png'
+
+
 def build(assets,out):
     assets=assets.resolve()
     # Check lexical ancestors before resolving, so junctions cannot hide game paths.
@@ -163,7 +171,7 @@ def build(assets,out):
         # Sprite tint is interpreted as packed ABGR: 0xFF7AA0BC -> 188,160,122.
         rgba=(packed&255,(packed>>8)&255,(packed>>16)&255,(packed>>24)&255)
         image=Image.merge('RGBA',tuple(c.point(lambda v,m=m:round(v*m/255)) for c,m in zip(image.split(),rgba)))
-        filename='sprite-'+area+'.png';image.save(out/filename)
+        filename=sprite_filename(area);image.save(out/filename)
         return filename
     for key,p in [('effects',video),('advanced',video),('keyboard',controls),('gamepad',controls)]:
         widgets=[]

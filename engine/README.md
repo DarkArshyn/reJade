@@ -360,7 +360,7 @@ The current locally generated reference package is organized under `reports/gene
 
 Resource preparation uses the separate PowerShell 7.6 LTS and Python research toolchain.
 
-Some preparation workflows still depend on historical reports and private native captures. A consolidated resource-preparation workflow from a clean checkout remains under development.
+The [external PC GOG preparation tools](../docs/resource-preparation.md#rebuild-the-diagnostic-menu) rebuild UI4 from the original archives. The Full recipe additionally requires historical Prince inputs. The runtime still reads prepared files.
 
 See the [research tool setup](../README-dev.md#research-tool-setup) for dependencies and installation instructions, and the [native menu workflow](../README-dev.md#native-menu-workflow) for resource preparation.
 
@@ -800,8 +800,7 @@ Major limitations include:
 - Incomplete synchronization of runtime effect activation, timing and random state.
 - Limited validation across hardware, drivers and operating systems.
 - Dependence on locally prepared reJade resource packages for the current viewer.
-- Resource-preparation workflows still depend on selected historical reports and private native captures.
-- No consolidated resource-preparation workflow from a clean checkout yet.
+- External Full preparation still depends on 94 private historical Prince files.
 - Post-migration Linux and macOS Vulkan runtime validation with regenerated resource packages remains pending.
 - A macOS-specific transitive Rust dependency (`block v0.1.6`) produces a future incompatibility warning under Rust 1.100.0.
 

@@ -398,12 +398,12 @@ Start with the [developer setup guide](README-dev.md#first-time-setup), then cho
 > Source-level validation and synthetic tests can be performed without original
 > game assets.
 >
-> Visual previews currently require locally prepared resource packages.
-> Some preparation workflows still depend on previously generated research
-> reports and private native reference data.
->
-> A consolidated preparation workflow from original game resources remains
-> under development.
+> The [experimental preparation workflow](docs/resource-preparation.md#rebuild-the-diagnostic-menu)
+> rebuilt all 37 canonical runtime files byte for byte on Windows. UI4 can
+> be generated from the original PC GOG archives alone. The Prince still
+> requires historical captures, so an archive-only Full build remains
+> unproven. Packages are private and excluded from this repository.
+> The preview is a diagnostic viewer, not a playable game.
 
 ## Documentation
 

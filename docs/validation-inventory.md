@@ -59,7 +59,15 @@ See the [complete validation report](observations/2026-12-12-clean-checkout-vali
 
 ## Default and optional suites
 
-* Keep 66 `tests/test_*.py` modules, 228 test methods and 228 discovered
+The [Windows candidate](observations/2026-12-12-consolidation-validation.md)
+adds seven preparation tests to the earlier 239. They cover capture selection,
+file set changes, mutation and producer identity, independent branches,
+archive metadata, malformed contracts and late copy changes. Repeat the
+[recipe](resource-preparation.md#rebuild-the-diagnostic-menu) in fresh roots,
+compare all 37 files and use the eight profiles with the exact matrix below.
+All 34 passed separately on Windows. Linux and macOS candidate runs remain open.
+
+* Keep 67 `tests/test_*.py` modules, 246 test methods and 246 discovered
   cases. No game inputs or live GPU expected. Use Python with NumPy,
   Pillow and Tk imports available. Camera and balcony parsers exercise
   bounded evidence, menu tests cover state, projection, effects and
@@ -183,7 +191,7 @@ rows still depend on bounded evidence. No retirement proposed.
 
 Every row belongs to jade-assets. From engine/ set each listed variable
 to an absolute private path, then substitute the full first column in
-`cargo test -p jade-assets --lib MODULE::tests::NAME --locked -- --ignored --exact`.
+`cargo test -p jade-assets --lib MODULE::tests::NAME --locked -- --ignored --exact --color never`.
 Require one selected test. The names point to the source under
 `crates/jade-assets/src` (module segments become directories). Ignore
 reasons are missing private inputs, not GPU requirements. No live game
@@ -203,13 +211,24 @@ or GPU is needed to compare archived bytes.
 * SCENE variables take menu.rjscene and its profile-specific siblings
   (placement, origins, effects and movement as relevant). ACTOR_FIXTURE
   takes menu.actor or isolated prince.actor. See the [preparation map](resource-preparation.md).
-  Package production still requires private inputs. The other 20 rows were
-  audited statically in this campaign. Missing or unmatched captures block replay.
+  Package production still requires private inputs. The original Package campaign
+  audited the other 20 rows statically. Missing or unmatched captures block replay.
 * S = prince-compare-stages.bin (512-byte rows), D = turn-decisions.tsv,
   T = prince-compare-select.txt. V = directory of prefixed .vb files
   with .particles (48-byte rows) and .descriptor (0x164 bytes) siblings.
   Multi-file capture variables take directories. Single stage S for rapid
   cadence is also directory-relative. Keep original clocks and order.
+
+The [follow-up replay](observations/2026-12-12-independent-reference-validation.md)
+qualified all 20 remaining rows on Windows. Mixed passed 12 of 13,
+Native 4 of 5 and Python 2 of 2. Both fixtures::tests cases were
+blocked by missing recordings. All other rows passed, including a
+separate replay of the 14 Package cases. No category changed.
+Use the linked observation for exact historical input sets, sampling,
+measured values and Python regeneration. For this merged scene the
+seven flight and particle scene tests also passed with only the scene,
+leaf and the listed effect sibling. The Python rows use an isolated
+actor with matching sheath. Keep references outside runtime packages.
 
 | Exact module and function | Environment | Additional files or format | Class |
 |---|---|---|---|
@@ -223,9 +242,9 @@ or GPU is needed to compare archived bytes.
 | `actor::step::tests::original_step_pause_terminal_and_reset` | `REJADE_STEP_SCENE` | Step only | Package |
 | `actor::step::tests::original_eight_directions_equal_distance_and_no_turn_jump` | `REJADE_STEP_SCENE` | Step only | Package |
 | `actor::step::blend::tests::original_pose_continuity_interruption_phase_and_timebase` | `REJADE_BLEND_SCENE` | Blend | Package |
-| `actor::step::blend::tests::native_action16_weight_and_displacement` | `REJADE_ROOT_CAPTURE` | stage file, 512 B | Native |
+| `actor::step::blend::tests::native_action16_weight_and_displacement` | `REJADE_ROOT_CAPTURE` | prince-root-stages.bin, 512 B rows | Native |
 | `actor::step::blend::tests::rapid_transition_retains_pose_and_accumulated_position` | `REJADE_TURN_SCENE` | Rapid | Package |
-| `actor::step::blend::tests::original_gpu_pelvis_removes_actor_trajectory` | `REJADE_TURN_SCENE` `REJADE_BODY_REFERENCE` | Rapid + GPU body file, 72 B rows | Mixed |
+| `actor::step::blend::tests::original_gpu_pelvis_removes_actor_trajectory` | `REJADE_TURN_SCENE` `REJADE_BODY_REFERENCE` | Rapid + body-reference.bin, 72 B rows | Mixed |
 | `actor::step::blend::tests::running_loop_has_no_body_reset_or_double_translation` | `REJADE_TURN_SCENE` | Stationary | Package |
 | `actor::step::blend::tests::release_inside_continuation_does_not_restart_running` | `REJADE_TURN_SCENE` | Moving | Package |
 | `actor::step::release::tests::original_rates_and_exit_frames` | `REJADE_RELEASE_CAPTURE` | inputs.tsv, controller.bin (32 B), S | Native |
@@ -237,8 +256,8 @@ or GPU is needed to compare archived bytes.
 | `actor::step::turn::tests::captured_rapid_selection_and_rotation` | `REJADE_RAPID_CAPTURE` `REJADE_TURN_SCENE` | Rapid + D + S + T | Mixed |
 | `actor::step::turn::tests::rapid_interrupts_bridge_and_resumes_without_release` | `REJADE_TURN_SCENE` | Rapid | Package |
 | `actor::step::turn::tests::original_flat_run_cadence` | `REJADE_RAPID_CAPTURE` | S | Native |
-| `fixtures::tests::native_fixture_chain` | `REJADE_FIXTURE_SCENE` `REJADE_FIXTURE_CAPTURE` | 800 B event pairs + fixture-native-mesh.bin beside scene | Mixed |
-| `fixtures::tests::native_fixture_clock` | `REJADE_FIXTURE_CLOCK` | 36 B event file | Native |
+| `fixtures::tests::native_fixture_chain` | `REJADE_FIXTURE_SCENE` `REJADE_FIXTURE_CAPTURE` | fixtures + hangfire-weights2-modifiers.bin (pairs of 800 B rows) + fixture-native-mesh.bin beside scene | Mixed |
+| `fixtures::tests::native_fixture_clock` | `REJADE_FIXTURE_CLOCK` | fixture-sync-events.bin (36 B rows) | Native |
 | `flight::tests::gog_turns` | `REJADE_FLIGHT_SCENE` `REJADE_FLIGHT_CAPTURES` | flight + flight-paths-all.bin (76 B rows) | Mixed |
 | `flight::tests::gog_wings` | `REJADE_FLIGHT_SCENE` `REJADE_FLIGHT_CAPTURES` | flight + flight-study-all.bin (2452 B rows) | Mixed |
 | `rain::tests::native_captured_vertices` | `REJADE_RAIN_CAPTURES` | V rain-v- | Native |
@@ -247,6 +266,19 @@ or GPU is needed to compare archived bytes.
 | `rain::tests::native_pollen_draws` | `REJADE_POLLEN_SCENE` `REJADE_POLLEN_CAPTURES` | pollen + V pollen-native- | Mixed |
 | `rain::tests::native_pollen_birth_and_motion` | `REJADE_POLLEN_SCENE` `REJADE_POLLEN_CAPTURES` | pollen + pollen-native-rng.bin + pollen-native-states.bin | Mixed |
 | `rain::tests::native_fog_draws` | `REJADE_FOG_SCENE` `REJADE_FOG_CAPTURES` | fog + V fog-life- | Mixed |
+
+## Complementary recovery and preparation run
+
+After the 32-pass reference campaign, both missing recordings were
+recovered. See [recovery and preparation](observations/2026-12-12-resource-preparation-reproducibility.md)
+for the filenames, observed results and private staging rules. The two
+fixture cases passed on historical and fresh inputs as applicable.
+All 34 exact private tests passed separately from 94 public Rust tests.
+The rebuilt menu matched 37 runtime binaries. This Windows run also
+passed 398 PowerShell/C# checks and 239 Python tests. The 11 new
+test_prepare_tsot.py cases cover graph and schema rejection, planning,
+profiles, redirected paths, hashes, producer failures, missing outputs
+and sprite path safety. They require no game files.
 
 ## Other evidence
 
