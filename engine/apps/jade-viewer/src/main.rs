@@ -960,16 +960,59 @@ fn load_native_state(path: &std::path::Path) -> std::io::Result<String> {
 #[cfg(test)]
 mod state_file_tests {
     use super::*;
-    fn folder() -> std::path::PathBuf {
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path =
-            std::env::temp_dir().join(format!("rejade-state-test-{}-{stamp}", std::process::id()));
-        std::fs::create_dir(&path).unwrap();
-        path
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    fn new_folder(mut candidate: impl FnMut() -> std::path::PathBuf) -> std::path::PathBuf {
+        loop {
+            let path = candidate();
+            match std::fs::create_dir(&path) {
+                Ok(()) => return path,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("Cannot create {}: {e}", path.display()),
+            }
+        }
     }
+
+    fn folder() -> std::path::PathBuf {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        new_folder(|| {
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            std::env::temp_dir().join(format!("rejade-state-test-{}-{id}", std::process::id()))
+        })
+    }
+
+    #[test]
+    fn concurrent_folders_are_exclusive() {
+        let start = std::sync::Barrier::new(9);
+        let paths = std::thread::scope(|scope| {
+            let jobs: Vec<_> = (0..9)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        folder()
+                    })
+                })
+                .collect();
+            jobs.into_iter()
+                .map(|job| job.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(
+            paths.iter().collect::<std::collections::HashSet<_>>().len(),
+            9
+        );
+        assert!(paths.iter().all(|p| p.is_dir()));
+
+        let fresh = paths[0].join("fresh");
+        let mut candidates = [paths[0].clone(), fresh.clone()].into_iter();
+        assert_eq!(new_folder(|| candidates.next().unwrap()), fresh);
+        std::fs::remove_dir(fresh).unwrap();
+        for path in paths {
+            std::fs::remove_dir(&path).unwrap();
+            assert!(!path.exists());
+        }
+    }
+
     #[test]
     fn startup_selects_current_then_legacy_only_on_absence() {
         let dir = folder();

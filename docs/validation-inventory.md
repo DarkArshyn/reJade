@@ -65,9 +65,14 @@ file set changes, mutation and producer identity, independent branches,
 archive metadata, malformed contracts and late copy changes. Repeat the
 [recipe](resource-preparation.md#rebuild-the-diagnostic-menu) in fresh roots,
 compare all 37 files and use the eight profiles with the exact matrix below.
-All 34 passed separately on Windows. Linux and macOS candidate runs remain open.
+All 34 passed separately on Windows. The later [cross-platform campaign](observations/2026-12-13-cross-platform-consolidation.md) records all three platforms at 05bb02f.
+The [corrected candidate](observations/2026-12-13-cross-platform-consolidation.md#native-results-on-2026-12-14)
+passed 1,030 distinct checks per host across all three platforms.
+The 652 inclusive checks include the 399 synthetic checks. Add 249 Python,
+95 default Rust and 34 explicitly selected Rust cases. Count syntax checks,
+stress runs, integrations and binary comparisons separately.
 
-* Keep 67 `tests/test_*.py` modules, 246 test methods and 246 discovered
+* Keep 67 `tests/test_*.py` modules, 249 test methods and 249 discovered
   cases. No game inputs or live GPU expected. Use Python with NumPy,
   Pillow and Tk imports available. Camera and balcony parsers exercise
   bounded evidence, menu tests cover state, projection, effects and
@@ -86,8 +91,8 @@ All 34 passed separately on Windows. Linux and macOS candidate runs remain open.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 128 Rust tests compiled across 24 files in the Windows inventory,
-  with 94 default tests and 34 ignored tests requiring private fixtures.
+* Keep 129 Rust tests compiled across 24 files in the Windows inventory,
+  with 95 default tests and 34 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -98,7 +103,7 @@ All 34 passed separately on Windows. Linux and macOS candidate runs remain open.
 | engine/ path | Test attributes | Ignored |
 |---|---:|---:|
 | apps/jade-viewer/src/direction_input.rs | 1 | 0 |
-| apps/jade-viewer/src/main.rs | 8 | 0 |
+| apps/jade-viewer/src/main.rs | 9 | 0 |
 | crates/jade-assets/src/actor.rs | 18 | 6 |
 | crates/jade-assets/src/actor/sheath.rs | 1 | 0 |
 | crates/jade-assets/src/actor/step.rs | 5 | 3 |

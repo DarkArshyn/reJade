@@ -7,6 +7,15 @@ under `reports/generated/tsot`. A clone alone can run synthetic tests.
 cover only part of production. In particular, the scene command there
 prepares scenery before actor assembly. No archive-only rebuild is proven.
 
+The [cross-platform campaign](observations/2026-12-13-cross-platform-consolidation.md) at 05bb02f matched 37/37 runtime files on Windows and
+Manjaro and 36/37 on Apple Silicon. Only the merged scene differed.
+The corrected producer preserves the common world height when all three
+support vertices have exactly equal Z. Slopes still use interpolation.
+By December 14 all three hosts had independently reproduced all 37 Full
+files from the corrected sources and the required inputs. This result
+covers the tested PC GOG menu package. Check the scene SHA-256 after
+a fresh Full run on each host. Never substitute a reference scene.
+
 ## Rebuild the diagnostic menu
 
 Use PowerShell 7.6 from the repository root and the configured Python

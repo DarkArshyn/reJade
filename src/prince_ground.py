@@ -60,7 +60,12 @@ def inspect(resources):
         uv = np.linalg.solve(matrix, checkpoint[3, :2]-tri[0, :2])
         weights = np.r_[1-sum(uv), uv]
         if min(weights) >= -1e-6:
-            hits.append(dict(triangle=index, indices=ids.tolist(), point=[*checkpoint[3,:2].tolist(),float(weights @ tri[:,2])], normal=normals[index].tolist()))
+            heights = tri[:, 2]
+            # Preserve the exact support height for horizontal triangles.
+            height = float(heights[0]) if np.all(heights == heights[0]) else float(weights @ heights)
+            hits.append(dict(triangle=index, indices=ids.tolist(),
+                             point=[*checkpoint[3, :2].tolist(), height],
+                             normal=normals[index].tolist()))
     return dict(owner='30000CD9', reference='30000D18', geometry='30000D19', vertices=nv,
                 triangles=nf, hits=hits, checkpoint_z=float(checkpoint[3,2]),
                 geometry_sha256=hashlib.sha256(data).hexdigest(),

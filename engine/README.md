@@ -2,183 +2,111 @@
 
 [Project overview](../README.md) · [Developer guide](../README-dev.md) · [Research observations](../docs/observations/)
 
-**Documentation snapshot: 2026-12-12**
+**Documentation snapshot: 2026-12-14**
 
-The `engine/` directory contains reJade's experimental native engine implementation, developed in **Rust** with **Vulkan** rendering through `ash`.
+The `engine/` directory contains the experimental native Rust/Vulkan
+implementation of reJade, using `ash` and prepared diagnostic packages.
+It currently reconstructs selected systems from *Prince of Persia:
+The Sands of Time* (PC GOG edition).
 
-The current implementation focuses on reconstructing selected functionality of Ubisoft's Jade Engine, using *Prince of Persia: The Sands of Time* (PC GOG edition) as its initial reference.
-
-The Rust workspace currently provides:
-
-- Native Vulkan rendering of decoded 3D scenes, textures and materials.
-- An interactive main menu with profiles, configurable display settings and local persistence.
-- Camera02 playback and selected runtime animations.
-- Animated vegetation, curtains, particles, birds, fog and light-fixture effects.
-- Selected scene postprocessing, including blur and partial additive composition.
-- Experimental Prince rendering, skeletal animation, skinning and camera-dependent sword reflection using original game resources, including verified native sword mipmaps.
-- Optional source-backed Prince idle sequencing after Camera02 completes, with retained transform channels and continuous sheath simulation. See the [integration checks](../docs/observations/2026-11-24-prince-idle-vulkan.md).
-- Bounded resource-package readers, automated tests and diagnostic rendering tools.
+This guide covers native setup, builds, viewer usage, architecture and
+runtime implementation. For offline resource preparation and research
+tools, see the [developer guide](../README-dev.md).
 
 > [!IMPORTANT]
-> reJade is not yet a playable game.
->
-> General gameplay, collision, level loading, audio and complete actor systems remain unimplemented.
->
-> Native rendering and animation experiments do not establish full compatibility or visual fidelity with the original engine.
+> The native viewer is a diagnostic prototype, not a playable game or a complete original-resource loader.
+
+## Contents
+
+- [Platform support](#platform-support)
+- [Prerequisites](#prerequisites)
+- [Building and testing](#building-and-testing)
+- [Running the viewer](#running-the-viewer)
+- [Viewer command-line options](#viewer-command-line-options)
+- [Workspace architecture](#workspace-architecture)
+- [Implemented systems](#implemented-systems)
+- [Resource packages and sidecars](#resource-packages-and-sidecars)
+- [Testing and validation](#testing-and-validation)
+- [Known limitations](#known-limitations)
+- [Technical references](#technical-references)
 
 ## Platform support
 
-Windows remains the primary development and integration platform.
-
-Initial native Rust engine validation on Linux and macOS was successfully completed on **2026-11-14**.
-
-Following the reJade migration, native Rust workspace builds and default automated tests were successfully repeated from fresh checkouts on Windows, Linux and macOS on **2026-12-12**.
-
-| Platform | Validation scope |
-| --- | --- |
-| Windows x86_64 | Primary development and integration environment. Post-migration Vulkan runtime and clean-checkout validation completed |
-| Linux x86_64 | Historical Vulkan menu and actor rendering validation. Post-migration clean-checkout builds and automated tests passed |
-| macOS ARM64 | Historical Vulkan menu and Prince rendering validation. Post-migration native ARM64 builds and automated tests passed |
-| Linux ARM64 | Architectural validation on Raspberry Pi 4B, not a supported deployment target |
-
-Post-migration Vulkan runtime validation with regenerated resource packages remains pending on Linux and macOS.
-
-No Vulkan validation errors were reported during the recorded initial Linux x86_64 and macOS checks.
-
-### reJade migration validation
-
-The updated native engine was validated on Windows x86_64 on **2026-12-12**, using an AMD Radeon RX 9070 XT.
-
-| Validation | Result |
-| --- | ---: |
-| Rust workspace compilation | Passed |
-| Rust formatting checks | Passed |
-| Rust workspace tests | 90 passed, 34 ignored |
-| Final menu and native UI binary payload comparisons | 37/37 identical |
-| Vulkan validation sessions | 17 |
-| Presented Vulkan frames | 20,096 |
-| Reported Vulkan validation errors | 0 |
-
-The complete reference menu package was regenerated using the reJade exporters. Its binary payloads are identical to the corresponding historical OpenJade packages, excluding their eight-byte interchange signatures.
-
-Selected historical package readers and mixed-generation packages were also validated.
-
-Strict Clippy validation remains blocked by 17 diagnostics reproduced against the pre-migration source tree.
-
-For the complete migration results, including the research toolchain, see [reJade migration validation](../README-dev.md#rejade-migration-validation).
-
-These results do not establish original-game pixel parity, complete runtime fidelity or game playability.
-
-### Clean-checkout engine validation
-
-The published reJade Rust workspace was built and tested from fresh Git checkouts on **2026-12-12**, using commit `2c3dd02`.
-
-| Crate | Windows x86_64 | Linux x86_64 | macOS ARM64 | Ignored per platform |
-| --- | ---: | ---: | ---: | ---: |
-| `jade-assets` | 74 | 74 | 74 | 34 |
-| `jade-render` | 0 | 0 | 0 | 0 |
-| `jade-render-vulkan` | 11 | 11 | 11 | 0 |
-| `jade-viewer` | 9 | 9 | 9 | 0 |
-| **Total passed** | **94** | **94** | **94** | **34** |
-
-All three platforms passed Rust formatting checks, workspace checks, default workspace tests and native debug builds.
-
-Cargo.lock remained unchanged. No platform-specific source modifications were required.
-
-The macOS executable was verified as a native Mach-O ARM64 binary using `file` and `lipo`.
-
-These checks did not require original game resources or previously generated scene packages in the checkouts. Live Vulkan rendering was not tested during this campaign.
-
-See the [clean-checkout validation report](../docs/observations/2026-12-12-clean-checkout-validation.md).
-
-### Known macOS dependency warning
-
-Rust 1.100.0 reports a future incompatibility warning in the transitive dependency `block v0.1.6` on macOS ARM64.
-
-The affected declaration uses an uninhabited static type:
-
-```rust
-static _NSConcreteStackBlock: Class;
-```
-
-The dependency is introduced through the following chain:
-
-```text
-jade-viewer
-└── jade-render-vulkan
-    └── ash-window 0.13.0
-        └── raw-window-metal 0.4.0
-            └── cocoa 0.25.0
-                ├── block 0.1.6
-                └── cocoa-foundation 0.1.2
-                    └── block 0.1.6
-```
-
-The warning did not prevent compilation or automated test execution. A future Rust release may reject this declaration.
-
-Dependency maintenance is a separate follow-up objective. No dependency changes were made during the clean-checkout validation.
-
-See [Rust issue #74840](https://github.com/rust-lang/rust/issues/74840) for the underlying compiler diagnostic.
+The native Rust/Vulkan workspace is developed primarily on Windows.
+Native builds, default tests and selected Vulkan integrations have also
+been validated on Linux x86_64 and macOS ARM64.
 
 ### Tested configurations
 
-**Windows**
-- Windows x86_64.
-- AMD Radeon RX 9070 XT.
+| Platform | Architecture | Recorded environment | Status |
+| --- | --- | --- | --- |
+| Windows | x86_64 | AMD Radeon RX 9070 XT, MSVC Rust target | Primary integration environment |
+| Linux | x86_64 | Manjaro Linux<br>AMD Radeon RX 9070 XT, Mesa RADV, Wayland | Experimental runtime validation |
+| macOS | ARM64 | Apple M3 Pro, KosmicKrisp, Vulkan SDK 1.4.363.1 | Experimental native runtime validation |
 
-**Linux**
-- Manjaro Linux (x86_64).
-- AMD Radeon RX 9070 XT.
-- Mesa RADV Vulkan driver.
+The corrected candidate passed native builds, public Rust tests,
+individually selected private Rust tests and graphics integrations on all three desktop platforms.
+See [Testing and validation](#testing-and-validation) for the current results
+and [the consolidated report](../docs/observations/2026-12-13-cross-platform-consolidation.md) for recorded environments and driver evidence.
 
-**macOS**
-- macOS 27.2.1 on Apple Silicon (M3 Pro).
-- KosmicKrisp Vulkan driver.
-- Vulkan SDK 1.4.363.1.
-- No macOS-specific source modifications required for the tested Rust workspace.
+### Platforms outside the current support scope
 
-### Linux ARM64 architectural validation
+| Platform | Architecture | Status |
+| --- | --- | --- |
+| Raspberry Pi | ARM64 | Architectural validation only — not supported or planned |
+| Intel-based Macs | x86_64 | Not supported or planned |
 
-Additional testing was performed on a Raspberry Pi 4B to assess the portability of the native engine to Linux on ARM64.
+#### Linux ARM64 architectural validation
 
-This testing represents an architectural validation rather than a supported deployment target. The tested hardware did not provide sufficient performance for a viable runtime experience.
+The Raspberry Pi 4B experiment assessed native Linux ARM64 portability.
+The tested hardware did not provide sufficient performance for a viable
+runtime experience.
 
-Raspberry Pi support is not currently a development objective. Further engine development and platform validation will focus on more suitable hardware configurations.
+This experiment was intended to validate the portability of the native
+engine architecture rather than establish Raspberry Pi as a supported
+deployment target.
+
+Raspberry Pi support is not part of the development roadmap.
+Future Linux ARM64 validation may focus on more suitable hardware configurations.
+
+#### Intel-based Macs
+
+macOS development and validation exclusively target Apple Silicon (ARM64)
+using KosmicKrisp.
+
+Intel-based Macs are not supported and are not part of the planned
+development or validation roadmap.
 
 ### Research toolchain compatibility
 
-The separate research and resource-preparation toolchain has been migrated to **PowerShell 7.6 LTS**.
-
-Its core workflows and selected Python workflows were validated on Windows x86_64, Linux x86_64 and macOS ARM64 on **2026-11-26**.
-
-Following the reJade migration, original-resource validation was repeated on Windows on **2026-12-12**.
-
-The published reJade research toolchain subsequently passed its public synthetic PowerShell/C# checks and default Python test suite on Windows x86_64, Linux x86_64 and macOS ARM64.
-
-Post-migration original-resource and integration workflow validation on Linux and macOS remains pending.
-
-PowerShell and Python are used for offline research and resource preparation. Neither is required to launch the native viewer when prepared scene and menu packages are available.
-
-See the [developer guide](../README-dev.md#platform-and-tool-validation) for the recorded research tool validation results and [Research tool setup](../README-dev.md#research-tool-setup) for installation instructions.
+PowerShell 7.6 LTS and Python are used for offline research and resource
+preparation. Neither is required to launch an already prepared native
+scene and menu. See the [developer guide](../README-dev.md#research-tool-setup)
+for the research environment and [its validation history](../README-dev.md#platform-and-tool-validation).
 
 ### Scope and limitations
 
-Native engine support on Linux and macOS remains experimental.
+Validation applies to the recorded hardware, drivers, software and
+implemented features. It does not imply full game support or compatibility
+with every Windows, Linux or macOS configuration.
 
-The recorded results apply only to the engine implementation, hardware configurations, operating systems and Vulkan drivers used during testing.
-
-Future engine revisions, hardware configurations and drivers require independent validation.
-
-Cross-platform validation does not establish game playability or complete original-engine fidelity.
+Additional hardware configurations, operating systems and graphics drivers
+require independent validation before compatibility can be established.
 
 ## Prerequisites
 
 ### Common requirements
 
-- Rust and Cargo installed through [rustup](https://rustup.rs/).
-- A Vulkan-capable graphics device and working Vulkan driver.
-- The `glslc` shader compiler, provided by the `Vulkan SDK` or an appropriate platform package.
-- Platform-specific development dependencies required by the Rust workspace.
+For source builds and default tests:
+
+- Rust and Cargo, for example through [rustup](https://rustup.rs/).
+- The `glslc` shader compiler, provided by the Vulkan SDK or an appropriate platform package.
+- Platform-specific development tools, including the native compiler and linker required by the workspace.
+
+For native viewer execution, a working Vulkan loader, compatible graphics
+device and driver, and graphical session are also required. Install the
+Khronos validation layer for Vulkan validation and the LunarG screenshot
+layer for integration tests that capture frames.
 
 Cargo compiles GLSL shaders from `crates/jade-render-vulkan/shaders/` into SPIR-V during the build. Generated shaders are stored in Cargo build output and embedded in the executable.
 
@@ -228,6 +156,8 @@ cargo --version
 glslc --version
 ```
 
+For integration tests that capture Vulkan frames, the recorded Manjaro campaign also used `vulkan-extra-layers` to provide `VK_LAYER_LUNARG_screenshot`. This is not required for ordinary viewer use. Do not update drivers just to replay a historical validation campaign.
+
 The listed packages reflect the tested Manjaro development environment. Package names and dependency requirements may differ across Linux distributions.
 
 These instructions do not establish compatibility with every Linux distribution, GPU or Vulkan driver.
@@ -240,7 +170,7 @@ The recorded macOS development and validation environments used:
 - Xcode development tools.
 - [LunarG Vulkan SDK 1.4.363.1](https://sdk.lunarg.com/sdk/download/1.4.363.1/mac/vulkansdk-macos-1.4.363.1.zip) with the KosmicKrisp Vulkan driver for earlier runtime validation.
 
-The clean-checkout environment also exposed MoltenVK 1.4.2 and KosmicKrisp 26.2.99. Both implementations were enumerated successfully, but live rendering was not tested during that campaign.
+Both the historical runtime campaign and the corrected December 14 candidate confirmed actual loading of KosmicKrisp 26.2.99 on Apple M3 Pro. See [the recorded evidence](../docs/observations/2026-12-13-cross-platform-consolidation.md#native-results-on-2026-12-14).
 
 These versions describe recorded validation environments rather than mandatory exact dependency versions.
 
@@ -258,15 +188,37 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 Install the LunarG Vulkan SDK with KosmicKrisp enabled.
 
-After installation, configure the Vulkan environment:
+After installation, configure the Vulkan environment in the shell that will launch the viewer:
 
 ```shell
-# Replace <version> with the installed Vulkan SDK version.
-source "$HOME/VulkanSDK/<version>/setup-env.sh"
-
-# Explicitly select the KosmicKrisp Vulkan driver.
+# Adapt this SDK version to the local installation.
+export VULKAN_SDK="$HOME/VulkanSDK/1.4.363.1/macOS"
+export DYLD_LIBRARY_PATH="$VULKAN_SDK/lib"
 export VK_DRIVER_FILES="$VULKAN_SDK/share/vulkan/icd.d/libkosmickrisp_icd.json"
+export PATH="$VULKAN_SDK/bin:$PATH"
 ```
+
+Verify the selected driver manifest and Vulkan environment:
+
+```shell
+test -f "$VK_DRIVER_FILES"
+vulkaninfo --summary
+```
+
+An optional loader preflight can be performed using a native Python interpreter, if available:
+
+```shell
+python -B -c 'import ctypes; ctypes.CDLL("libvulkan.dylib"); print("PASS: Vulkan loader available")'
+```
+
+Substitute `python3` if necessary. Stop and investigate if a verification
+command fails. Python is not a dependency of the native viewer itself.
+
+reJade targets KosmicKrisp exclusively on Apple Silicon. `VULKAN_SDK` identifies the installation,
+`DYLD_LIBRARY_PATH` exposes its loader and libraries to the viewer and `VK_DRIVER_FILES` selects the SDK driver manifest.
+Enumeration alone did not catch the initial viewer load failure.
+Run the viewer with `VK_LOADER_DEBUG=all` and inspect the driver library, adapter, presentation count and validation messages.
+Keep any path warnings in the report.
 
 Verify the development tools:
 
@@ -276,26 +228,22 @@ cargo --version
 glslc --version
 ```
 
-KosmicKrisp uses Apple's Metal API to provide Vulkan functionality on supported Apple Silicon hardware. Khronos has officially deprecated [MoltenVK](https://github.com/KhronosGroup/MoltenVK) and now recommends KosmicKrisp for Vulkan on Apple Silicon Macs.
+KosmicKrisp uses Apple's Metal API to provide Vulkan functionality on supported Apple Silicon hardware.<br>
+Khronos has officially deprecated [MoltenVK](https://github.com/KhronosGroup/MoltenVK) and now recommends KosmicKrisp for Vulkan on Apple Silicon Macs.
 
 > [!IMPORTANT]
-> reJade's macOS development and validation currently target Apple Silicon (ARM64) exclusively.
+> reJade targets Apple Silicon (ARM64) exclusively on macOS, using KosmicKrisp as its Vulkan implementation.
 >
-> Intel-based Macs are outside the project's supported and planned validation scope.
+> Intel-based Macs are not supported and are not part of the development or validation roadmap.
 
 ### Validation scope
 
-The documented native engine prerequisites reflect the tested hardware, operating systems, toolchains and Vulkan drivers.
-
-These configurations do not establish compatibility with future engine revisions or other development environments.
-
-The separate PowerShell 7.6 LTS research toolchain and selected Python workflows have undergone their own cross-platform validation.
-
-See [Platform support](#platform-support) for native engine validation and [developer validation](../README-dev.md#platform-and-tool-validation) for the research toolchain.
+The versions and package names above describe recorded environments, not mandatory exact versions for all systems. See [Platform support](#platform-support) and [developer validation](../README-dev.md#platform-and-tool-validation).
 
 ## Building and testing
 
-Run the following commands from `engine/`.
+Run the following commands from `engine/`. No original game resources or
+prepared packages are needed for the default build and public tests.
 
 ### Workspace checks
 
@@ -306,9 +254,10 @@ cargo test --workspace --locked
 cargo build --workspace --locked
 ```
 
-These commands check formatting, compilation, default workspace tests and native build output.
-
-All four commands completed successfully from fresh reJade checkouts on Windows x86_64, Linux x86_64 and macOS ARM64 on 2026-12-12.
+The workspace build needs `glslc`. The default tests do not require a live
+GPU session. The 34 ignored Rust cases require individually qualified
+private fixtures; use the [validation inventory](../docs/validation-inventory.md#ignored-rust-matrix),
+not a blanket ignored-test run.
 
 Strict lint validation can be performed separately:
 
@@ -316,13 +265,10 @@ Strict lint validation can be performed separately:
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-Strict Clippy checks remain affected by 17 previously recorded diagnostics. They were not repeated during the clean-checkout campaign.
-
-On macOS, the recorded Rust 1.100.0 toolchain also reports a non-blocking future incompatibility warning in the transitive dependency `block v0.1.6`.
-
-Ignored tests require explicitly prepared source resources, native reference samples or other private fixtures. Inspect their individual requirements before execution.
-
-For platform-specific test results, see [Platform support](#platform-support), [reJade migration validation](#rejade-migration-validation) and [Clean-checkout engine validation](#clean-checkout-engine-validation).
+Strict Clippy remains affected by 17 previously recorded diagnostics.
+The current macOS toolchain also reports a non-blocking dependency warning.
+See [Testing and validation](#testing-and-validation) for the evidence
+and limitations.
 
 ### Vulkan diagnostic viewer
 
@@ -350,21 +296,21 @@ A successful smoke test verifies the tested runtime behavior and available Vulka
 
 ## Running the viewer
 
-Game-derived resources are not distributed with reJade.
+All commands in this section run from `engine/`.
 
-A fresh checkout contains no original game assets, decoded scenes, generated menu bundles or research reports.
+A bare checkout can launch the [diagnostic panel](#vulkan-diagnostic-viewer)
+without game data. For game-derived previews, prepare local packages from
+your own legally obtained game resources. The current viewer cannot load
+original game archives directly.
 
-Native previews require locally prepared reJade packages generated from the user's own game resources and, where required, previously prepared research metadata.
+Use the [resource preparation guide](../docs/resource-preparation.md#rebuild-the-diagnostic-menu)
+and [developer menu workflow](../README-dev.md#native-menu-workflow).
+UI4 can be generated from the PC GOG archives; Full also requires the
+historical Prince inputs. The project does not distribute these inputs
+or generated bundles.
 
-The current locally generated reference package is organized under `reports/generated/tsot/`.
-
-Resource preparation uses the separate PowerShell 7.6 LTS and Python research toolchain.
-
-The [external PC GOG preparation tools](../docs/resource-preparation.md#rebuild-the-diagnostic-menu) rebuild UI4 from the original archives. The Full recipe additionally requires historical Prince inputs. The runtime still reads prepared files.
-
-See the [research tool setup](../README-dev.md#research-tool-setup) for dependencies and installation instructions, and the [native menu workflow](../README-dev.md#native-menu-workflow) for resource preparation.
-
-Neither PowerShell nor Python is required at runtime when the necessary native packages are already available.
+Neither PowerShell nor Python is required when launching an already
+prepared native bundle.
 
 ### Scene-only preview
 
@@ -380,44 +326,105 @@ This loads a prepared scene package without requiring the native menu interface.
 cargo run -p jade-viewer -- --scene PATH_TO_SCENE --menu PATH_TO_MENU --color-pipeline legacy-unorm --validation
 ```
 
-The native viewer renders the reconstructed 3D menu environment and its interactive interface in a single window.
-
-The example below uses the current locally generated reJade reference package:
+Replace both paths with your prepared scene and native UI package.
+For example, the development reference tree uses:
 
 ```shell
 cargo run -p jade-viewer -- --scene ../reports/generated/tsot/menu/menu.rjscene --menu ../reports/generated/tsot/ui/menu.rjui --color-pipeline legacy-unorm --validation
 ```
 
-The reference package was regenerated and validated on Windows on 2026-12-12.
+This path is an example of a locally prepared reference, not a package
+present in a fresh checkout. The Full preparation recipe may produce its
+output in a different directory; use the scene and UI from that run.
 
-It includes the reconstructed menu environment, native UI, supported environmental effects and experimental Prince animation and movement systems.
+Keep the required scene sidecars beside `menu.rjscene`. Copy the UI to
+a separate writable private directory for interactive testing, so existing
+profile files are not changed.
 
-The package is not distributed with the repository and must be prepared locally.
-
-Keep all required scene sidecars beside `menu.rjscene`.
-
-The current package is a prepared diagnostic representation, not a native game-data loader or a playable game implementation.
+The viewer supports menu navigation, local profiles, display settings and
+confirmation dialogs. Start New Game plays Camera02 to the balcony.
+The keyboard-controlled Prince preview is available with compatible actor
+and movement sidecars; Escape returns to the menu. The viewport remains 4:3.
+This is a diagnostic preview, not gameplay.
 
 ### Prince actor diagnostic
 
-The viewer also supports isolated Prince rendering and animation experiments using prepared original-resource data.
+The viewer supports isolated actor rendering and skeletal animation
+using prepared original-resource data:
 
 ```shell
 cargo run -p jade-viewer -- --scene PATH_TO_PRINCE.rjscene --color-pipeline legacy-unorm --validation
 ```
 
-Keep the associated actor sidecars beside the corresponding scene package, including `.actor`, `.sheath`, `.actorlight`, `.actororigins`, `.reflection` and `.swordmips`, where generated.
+Keep associated `.actor`, `.sheath`, `.actorlight`, `.actororigins`,
+`.reflection` and `.swordmips` files beside the scene, where generated.
+Prepared balcony scenes also use `.placement`; initial height comes from
+the source collision triangle. This is not a continuous collision solver.
 
-Prepared menu exports now derive ambient and three named light terms from original scene resources. The generated direction now follows the active camera for the placed Prince. [Runtime and final-pixel checks](../docs/observations/2026-11-17-camera02-runtime-light.md) verify the calculation, its visible contribution in Vulkan and endpoint frame timings. [Receiver origins](../docs/observations/2026-11-17-receiver-origins.md) now follow Spine2 for the support and Head for the face; nine other components retain the Prince root. GOG final-pixel parity remains unresolved. See [source-light validation](../docs/observations/2026-11-17-prince-source-lights.md). Prepared balcony scenes additionally use an actor `.placement` sidecar. The latest export derives initial height from the source balcony collision triangle; the runtime applies that matrix to animated vertices. This is not a continuous collision solver. See [grounded integration and launch command](../docs/observations/2026-11-15-prince-grounded-integration.md).
+For export procedures and source-motion evidence, see the
+[developer actor workflow](../README-dev.md#actor-diagnostics).
 
-The sheath diagnostic caches its first cycle and retains controller state across subsequent body loops; fractional and backwards queries remain deterministic. See [native loop-state validation](../docs/observations/2026-11-15-prince-sheath-loop.md). To measure actor CPU cost independently of Vulkan, run `cargo run -p jade-assets --example actor_timing -- PATH_TO_PRINCE.actor`. See [performance evidence and scope](../docs/observations/2026-11-15-prince-performance.md).
+The sheath diagnostic caches the first cycle and retains controller state
+across body loops. See [loop-state validation](../docs/observations/2026-11-15-prince-sheath-loop.md).
+Development builds optimize `jade-assets` animation math while retaining
+debug checks.
 
-Development builds optimize `jade-assets` animation math while retaining debug checks. Optional bounded GPU/CPU profiling uses `REJADE_PROFILE_FRAMES=600`; `REJADE_PROFILE_PRESENT=fifo` or `immediate` enables an explicit comparison without changing saved settings. The viewer prints timings and exits. Unset these variables for ordinary use. GPU timestamps measure command execution, not physical display latency. See the performance evidence above for commands and limitations.
+To measure actor CPU cost independently of Vulkan:
 
+```shell
+cargo run -p jade-assets --example actor_timing -- PATH_TO_PRINCE.actor
+```
 
-This diagnostic evaluates skeletal animation and skinning in Rust. It is not a playable character implementation or a general-purpose actor runtime.
+Optional bounded CPU/GPU profiling uses `REJADE_PROFILE_FRAMES=600`.
+Set `REJADE_PROFILE_PRESENT=fifo` or `immediate` for an explicit comparison
+without changing saved settings. The viewer reports timings and exits.
+Unset the variables for ordinary use. GPU timestamps measure command
+execution, not physical display latency. See the
+[performance evidence](../docs/observations/2026-11-15-prince-performance.md)
+for commands and limitations.
 
-See [Prince skeletal animation research](../docs/observations/2026-11-14-prince-skeletal-animation.md) and [sheath, lighting and balcony integration](../docs/observations/2026-11-15-prince-sheath-balcony.md). The [developer actor workflow](../README-dev.md#actor-diagnostics) includes the prepared menu launch command.
+## Viewer command-line options
+
+The viewer provides diagnostic and comparison options for the implemented rendering systems.
+
+| Option | Purpose |
+| --- | --- |
+| `--probe` | Run the available adapter/device diagnostic |
+| `--validation` | Request available Vulkan validation checks |
+| `--smoke` | Run bounded automated viewer checks |
+| `--scene PATH` | Load a prepared reJade scene |
+| `--menu PATH` | Load a prepared native menu |
+| `--color-pipeline srgb` | Use the explicit sRGB comparison path |
+| `--color-pipeline legacy-unorm` | Use the stored-value color comparison path |
+| `--texture-filter nearest` | Nearest filtering for supported ordinary materials |
+| `--texture-filter linear` | Linear base-level filtering |
+| `--texture-filter trilinear` | Enable supported mipmap filtering |
+| `--gamma VALUE` | Apply a fixed diagnostic gamma value |
+| `--no-rain` | Disable native rain for comparison |
+| `--no-splashes` | Disable splash effects for comparison |
+| `--no-fog` | Disable dynamic fog emitters |
+| `--no-menu-blur` | Disable the menu blur/composite path |
+| `--no-menu-additive` | Disable the supported additive contribution |
+
+Some options require specific package versions or optional sidecars.
+
+The filtering and color-processing modes are diagnostic comparisons, not necessarily recovered original-game configuration values.
+
+### Legacy gamma bridge
+
+The separate Python menu simulation can communicate a diagnostic gamma value to older viewer configurations through a reJade `.rjsettings` file.
+
+This workflow is retained for historical comparison and regression testing. It is not required by the current native menu.
+
+The bridge covers preview, cancellation, confirmation, persistence, restoration of defaults and communication with the viewer. See the [developer integration workflow](../README-dev.md#optional-python-menu-simulation) for its test procedure.
+
+Historical `.ojsettings` files remain supported by the corresponding compatibility workflow.
+
+Native menu bundles manage gamma directly and reject conflicting external settings control.
+
+The UI0001 gamma bridge passed on all three platforms at 05bb02f.
+
+See [gamma bridge research](../docs/observations/2026-10-28-gamma-bridge.md).
 
 ## Workspace architecture
 
@@ -444,7 +451,7 @@ The proposed separation of resource definitions, live instances, simulation and 
 - Keep runtime resource packages separate from private native reference fixtures.
 - Prefer reproducible resource preparation over undocumented dependencies on historical local reports.
 
-The long-term goal is to distinguish reusable Jade Engine functionality from game-specific implementations.
+Share only mechanisms and resource layouts demonstrated to be common. Keep title-specific behavior and verified format variants isolated; leave unresolved semantics explicitly unclassified. The [architecture direction](../docs/decisions/0002-runtime-direction.md) documents the proposed next steps, not an already implemented architecture.
 
 ## Implemented systems
 
@@ -519,14 +526,17 @@ The following systems use resources and observed behaviors from individual games
 
 Their implementation doesn't imply compatibility with other Jade Engine titles.
 
-#### Prince of Persia: The Sands of Time (2003)
+<a name="prince-of-persia-the-sands-of-time-2003"></a>
+
+<details>
+<summary><strong>Prince of Persia: The Sands of Time (2003)</strong> — Active development</summary>
 
 **Native menu**
 
 The experimental native menu includes:
 
 - Interactive main menu and supported option screens.
-- Local profile creation, selection and deletion. Keep UI bundles in a writable private folder. The viewer prefers the sibling .rjmenu and reads .ojmenu only if the current entry is absent. Invalid, inaccessible or linked profiles fail startup. See [profile safeguards](../docs/formats/engine-native-ui-interchange.md).
+- Local profile creation, selection and deletion. Keep UI bundles in a writable private folder. The viewer prefers the sibling `.rjmenu` and reads `.ojmenu` only if the current entry is absent. Invalid, inaccessible or linked profiles fail startup. See [profile safeguards](../docs/formats/engine-native-ui-interchange.md).
 - Keyboard-binding label capture.
 - Gamma, texture filtering, window resolution and V-Sync settings.
 - Confirmation dialogs and persistent reJade configuration.
@@ -579,27 +589,47 @@ The source-backed dagger controller and animated-normal lighting also run in a p
 
 This remains a diagnostic integration, not a complete playable Prince implementation. The optional source movement package supports four arrows and diagonals, distinct start/walk/stop/rest clips, accumulated walking loops and reset on return. Descriptor cadences are used; the optional `.blend` package adds source-word clip mixing and phase alignment. The optional `.release` sidecar adds action 3 with its measured cadence and filtered-input exit through stop 17; see [validation and limits](../docs/observations/2026-12-10-prince-action3-release.md). Optional turn sidecars add stationary action 7 and moving action 11 with source continuation clips; see [turn evidence and limitations](../docs/observations/2026-12-11-prince-native-turns.md). The optional `.turn14` sidecar enables [rapid reversal 14](../docs/observations/2026-12-11-prince-rapid-turn.md), including interruption of action 13 and source continuation through 10, without the former diagnostic suspension. [Rendered-motion corrections](../docs/observations/2026-12-11-prince-motion-fidelity.md) now compensate the authored skeletal root, process continuation release and evaluate the measured flat-ground running cadence. General rate modulation, full turn selection and collision response remain incomplete. See the [keyboard-controlled source movement workflow](../README-dev.md#optional-keyboard-controlled-source-step).
 
-#### Prince of Persia: Warrior Within (2004)
+</details>
+
+<a name="prince-of-persia-warrior-within-2004"></a>
+
+<details>
+<summary><strong>Prince of Persia: Warrior Within (2004)</strong> — Planned</summary>
 
 Not implemented.
 
-Future research will need to establish relevant engine-version differences, resource layouts and game-specific runtime requirements.
+Future research will need to establish relevant engine-version differences,
+resource layouts and game-specific runtime requirements.
 
-#### Prince of Persia: The Two Thrones (2005)
+</details>
+
+<a name="prince-of-persia-the-two-thrones-2005"></a>
+
+<details>
+<summary><strong>Prince of Persia: The Two Thrones (2005)</strong> — Planned</summary>
 
 Not implemented.
 
-Compatibility requirements have not been established through the current native engine validation.
+Compatibility requirements have not been established through the current
+native engine validation.
 
-#### Beyond Good & Evil (2003)
+</details>
+
+<a name="beyond-good--evil-2003"></a>
+
+<details>
+<summary><strong>Beyond Good &amp; Evil (2003)</strong> — Long-term objective</summary>
 
 Not implemented.
 
-Future research may investigate its resource formats, engine behavior and opportunities for reusing existing reJade infrastructure.
+Future research may investigate its resource formats, engine behavior and
+opportunities for reusing existing reJade infrastructure.
+
+</details>
 
 ### Compatibility boundaries
 
-Current support is based primarily on the reference Sands of Time PC GOG edition.
+Current engine development and resource validation are based primarily on the reference PC GOG edition of *The Sands of Time*.
 
 Reusable Rust components do not automatically establish binary-format compatibility, equivalent engine behavior or rendering fidelity across different Jade Engine games.
 
@@ -700,88 +730,114 @@ Keep these validation resources separate from generated runtime packages where p
 
 Package versioning, binary layout details and exact sidecar requirements are documented in the [format specifications](../docs/formats/) and dated [research observations](../docs/observations/).
 
-## Viewer command-line options
-
-The viewer provides diagnostic and comparison options for the implemented rendering systems.
-
-| Option | Purpose |
-| --- | --- |
-| `--probe` | Run the available adapter/device diagnostic |
-| `--validation` | Request available Vulkan validation checks |
-| `--smoke` | Run bounded automated viewer checks |
-| `--scene PATH` | Load a prepared reJade scene |
-| `--menu PATH` | Load a prepared native menu |
-| `--color-pipeline srgb` | Use the explicit sRGB comparison path |
-| `--color-pipeline legacy-unorm` | Use the stored-value color comparison path |
-| `--texture-filter nearest` | Nearest filtering for supported ordinary materials |
-| `--texture-filter linear` | Linear base-level filtering |
-| `--texture-filter trilinear` | Enable supported mipmap filtering |
-| `--gamma VALUE` | Apply a fixed diagnostic gamma value |
-| `--no-rain` | Disable native rain for comparison |
-| `--no-splashes` | Disable splash effects for comparison |
-| `--no-fog` | Disable dynamic fog emitters |
-| `--no-menu-blur` | Disable the menu blur/composite path |
-| `--no-menu-additive` | Disable the supported additive contribution |
-
-Some options require specific package versions or optional sidecars.
-
-The filtering and color-processing modes are diagnostic comparisons, not necessarily recovered original-game configuration values.
-
-### Legacy gamma bridge
-
-The separate Python menu simulation can communicate a diagnostic gamma value to older viewer configurations through a reJade `.rjsettings` file.
-
-This workflow is retained for historical comparison and regression testing. It is not required by the current native menu.
-
-The migrated graphics settings bridge was validated on Windows on 2026-12-12, including preview, cancellation, confirmation, persistence, restoration of defaults and communication with the Vulkan viewer.
-
-Historical `.ojsettings` files remain supported by the corresponding compatibility workflow.
-
-Native menu bundles manage gamma directly and reject conflicting external settings control.
-
-Post-migration cross-platform validation of this bridge remains pending.
-
-See [gamma bridge research](../docs/observations/2026-10-28-gamma-bridge.md).
-
 ## Testing and validation
 
-The project uses several complementary validation methods.
+### Latest engine validation
+
+The corrected source candidate passed the Windows campaign on December 13
+and native Manjaro and macOS replays on **2026-12-14**. These results refer
+to the corrected candidate, not the historical reference commit `05bb02f`.
+
+| Rust workspace crate | Public tests passed per host | Ignored by default |
+| --- | ---: | ---: |
+| `jade-assets` | 74 | 34 |
+| `jade-render` | 0 | 0 |
+| `jade-render-vulkan` | 11 | 0 |
+| `jade-viewer` | 10 | 0 |
+| **Total** | **95** | **34** |
+
+On each of the three platforms, all 34 private cases subsequently passed
+when individually selected with their required fixtures. Ten runs of nine
+state-file tests at nine threads each passed 90/90, including
+`concurrent_folders_are_exclusive`. The 90 repetitions are not additional
+unique test definitions.
+
+All three hosts reproduced the 37 Full runtime files byte for byte and
+passed the 12 graphics integrations. On Manjaro and macOS the independent
+smoke also reported 80 frames and zero Vulkan validation errors, with the
+actual RADV and KosmicKrisp libraries confirmed in the loader logs.
+
+See the [consolidated campaign](../docs/observations/2026-12-13-cross-platform-consolidation.md#native-results-on-2026-12-14)
+and the [validation inventory](../docs/validation-inventory.md) for exact
+counts, input requirements, hashes, warnings and execution scope.
+
+### Validation methods
 
 | Method | Purpose |
 | --- | --- |
-| Rust unit tests | Validate package readers, data structures, calculations and supported behavior |
-| Synthetic fixtures | Exercise bounded inputs without requiring original game data |
-| Native differential comparisons | Compare selected calculations or decoded values against observed original-engine behavior |
-| Binary payload comparisons | Verify that regenerated interchange data remains identical when only package signatures change |
-| Historical package compatibility tests | Validate supported historical signatures and mixed-generation package loading |
-| Resource-generation integration tests | Validate selected offline preparation and export workflows |
-| Vulkan validation | Detect supported Vulkan API and resource-use errors |
-| GPU smoke tests | Exercise rendering, resizing, transitions and selected runtime paths |
-| Visual comparisons | Investigate differences between reconstructed and original-game output |
+| Rust unit tests and synthetic fixtures | Bounded package, data and CPU behavior checks without game assets |
+| Native differential comparisons | Compare selected decoded values and calculations with original-engine evidence |
+| Binary comparisons | Check reproducible packages and supported historical payload compatibility |
+| GPU smoke and Vulkan validation | Exercise presentation, resizing and selected runtime paths; inspect reported validation errors |
+| Visual and timing comparisons | Investigate rendering fidelity and performance under controlled conditions |
 
-These methods establish different levels of evidence.
+An error-free Vulkan run does not establish original-game pixel parity.
+A matching calculation does not establish complete engine behavior.
+Software presentation counters are not certified physical display counts.
+Research-tool validation is separate from native engine coverage.
 
-An error-free Vulkan run doesn't prove pixel accuracy, and a matching isolated calculation doesn't establish complete engine behavior.
+### reJade migration validation
 
-Test counts and results should always be associated with their execution date, environment and scope.
+The Windows migration campaign on 2026-12-12 passed 90 Rust tests with
+34 ignored. The 37 regenerated binary payloads matched the historical
+packages apart from the renamed interchange signatures. Selected
+historical readers and mixed-generation packages were also tested.
+See [migration results](../README-dev.md#rejade-migration-validation).
 
-Recorded validation details and research procedures are available in the [developer guide](../README-dev.md#testing-and-validation) and [dated observations](../docs/observations/).
+### Clean-checkout engine validation
 
-Post-migration Windows results are documented under [reJade migration validation](../README-dev.md#rejade-migration-validation).
+The fresh checkouts at `2c3dd02` on 2026-12-12 passed 94 default Rust tests
+per platform, with 34 ignored. All three passed formatting, locked
+workspace checks, tests and native builds. Cargo.lock remained unchanged.
+The macOS binary was native ARM64. These source-only checks did not include
+live Vulkan rendering with game-derived packages.
 
-The default Rust workspace test suite passed 90 tests during the initial Windows reJade migration.
+See the [clean-checkout report](../docs/observations/2026-12-12-clean-checkout-validation.md).
+The later reference and corrected campaigns are documented separately;
+do not assign their results to that earlier commit.
 
-The subsequent clean-checkout validation passed 94 Rust tests on each platform: Windows x86_64, Linux x86_64 and macOS ARM64.
+### Known macOS dependency warning
 
-An additional 34 tests remained ignored on each platform because they require specific source resources or private native comparison fixtures.
+Rust 1.100.0 reports a future incompatibility warning in the transitive dependency `block v0.1.6` on macOS ARM64.
 
-See [Clean-checkout engine validation](#clean-checkout-engine-validation) for the latest public workspace test results.
+The affected declaration uses an uninhabited static type:
 
-The current reference menu package and native UI were regenerated and compared against their historical equivalents, with 37 identical binary payloads.
+```rust
+static _NSConcreteStackBlock: Class;
+```
 
-The separate research toolchain underwent cross-platform validation on 2026-11-26, covering PowerShell syntax checks, synthetic tests, original game resources, selected Python workflows and optional Ghidra static analysis.
+The dependency is introduced through the following chain:
 
-These results are documented separately in the [developer guide](../README-dev.md#research-tool-validation) and must not be interpreted as additional native engine test coverage.
+```text
+jade-viewer
+└── jade-render-vulkan
+    └── ash-window 0.13.0
+        └── raw-window-metal 0.4.0
+            └── cocoa 0.25.0
+                ├── block 0.1.6
+                └── cocoa-foundation 0.1.2
+                    └── block 0.1.6
+```
+
+The warning did not prevent compilation or automated test execution. A future Rust release may reject this declaration.
+
+Dependency maintenance is a separate follow-up objective. No dependency changes were made during the clean-checkout validation.
+
+See [Rust issue #74840](https://github.com/rust-lang/rust/issues/74840) for the underlying compiler diagnostic.
+
+
+### Other known diagnostics
+
+- Strict Clippy remains blocked by 17 diagnostics reproduced against the
+  pre-migration source tree. No strict-Clippy success is claimed.
+- The recorded RADV environment emits a conformance warning whose exact
+  cause remains unknown. The tested integrations nevertheless passed.
+- The macOS loader reports a difference between the local Khronos
+  validation-layer path and the SDK path actually loaded. A historical
+  SHA-256 comparison matched the binaries; this was not repeated in 3F.
+
+Keep warnings in validation reports; do not hide them or change driver
+or dependency versions solely to obtain a clean log.
 
 ## Known limitations
 
@@ -801,8 +857,8 @@ Major limitations include:
 - Limited validation across hardware, drivers and operating systems.
 - Dependence on locally prepared reJade resource packages for the current viewer.
 - External Full preparation still depends on 94 private historical Prince files.
-- Post-migration Linux and macOS Vulkan runtime validation with regenerated resource packages remains pending.
 - A macOS-specific transitive Rust dependency (`block v0.1.6`) produces a future incompatibility warning under Rust 1.100.0.
+- No functional gamepad support.
 
 The implementation and its limitations will evolve as further original-engine behavior is researched and validated.
 

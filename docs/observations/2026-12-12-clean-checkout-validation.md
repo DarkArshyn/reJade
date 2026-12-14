@@ -60,14 +60,13 @@ The macOS environment used:
 - Apple Clang 21.0.0.
 - macOS SDK 27.2.
 
-Both MoltenVK and KosmicKrisp were available in the macOS Vulkan environment.
+The KosmicKrisp Vulkan driver was successfully enumerated in the macOS Vulkan environment.
 
 | Implementation | Driver version | Device API version |
 | --- | --- | --- |
-| MoltenVK | 1.4.2 | 1.4.357 |
 | KosmicKrisp | 26.2.99 | 1.4.363 |
 
-Both implementations exposed the same physical Apple M3 Pro GPU.
+The enumerated device was the Apple M3 Pro.
 
 Vulkan device enumeration was performed, but live rendering was not tested during this campaign.
 

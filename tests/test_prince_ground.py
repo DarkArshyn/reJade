@@ -35,6 +35,29 @@ class GroundTests(unittest.TestCase):
         n=struct.unpack_from('<I',self.obj,16)[0]
         struct.pack_into('<f',self.obj,n+30+56,1.25)
         self.assertEqual(self.resolve()[0][3,2],1.25)
+    def test_horizontal_support_preserves_float32_midpoint(self):
+        # Non-dyadic weights near (0.82, 0.01, 0.17) can perturb a constant sum.
+        self.checkpoint[3, :2] = [-0.81, -0.6599999999999999]
+        for offset in (18, 30, 42):
+            struct.pack_into('<f', self.data, offset, -0.75)
+        height = self.resolve()[0][3, 2]
+        self.assertEqual(height, 1.25)
+        vertex_z = 2.0**-24
+        self.assertEqual(np.float32(height + vertex_z), np.float32(1.25))
+        self.assertGreater(np.float32(np.nextafter(1.25, 2.) + vertex_z), np.float32(1.25))
+
+    def test_sloped_support_interpolates_even_small_differences(self):
+        # At the origin the last vertex has weight 1/2.
+        for rise in (1., 2.0**-22):
+            with self.subTest(rise=rise):
+                struct.pack_into('<f', self.data, 42, rise)
+                self.assertEqual(self.resolve()[0][3, 2], 2. + rise / 2)
+
+    def test_degenerate_support_is_skipped(self):
+        struct.pack_into('<3H', self.data, 2594, 0, 1, 1)
+        with self.assertRaisesRegex(ValueError, 'exactly one'):
+            self.resolve()
+
     def test_missing_and_ambiguous_support_fail(self):
         self.checkpoint[3,0]=4
         with self.assertRaises(ValueError):self.resolve()
