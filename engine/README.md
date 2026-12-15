@@ -255,7 +255,7 @@ cargo build --workspace --locked
 ```
 
 The workspace build needs `glslc`. The default tests do not require a live
-GPU session. The 34 ignored Rust cases require individually qualified
+GPU session. The 36 ignored Rust cases require individually qualified
 private fixtures; use the [validation inventory](../docs/validation-inventory.md#ignored-rust-matrix),
 not a blanket ignored-test run.
 
@@ -766,6 +766,12 @@ raised the public count from 95 to 98 per host (77 in jade-assets, 11 in
 jade-render-vulkan and 10 in jade-viewer). All 34 private cases passed
 separately. The 234 before/after samples matched on each host. The viewer
 still controls timing and presentation. Strict Clippy retained 17 diagnostics.
+
+The [actor evaluation characterization](../docs/observations/2026-12-15-actor-evaluation.md)
+adds one synthetic sheath test and two ignored Prince transition tests.
+The Windows workspace now has 99 default tests (78 in jade-assets) and
+36 private tests. Both new private cases use the Blend scene through
+`REJADE_BLEND_SCENE`. No live GPU is needed for these cases.
 
 ### Validation methods
 

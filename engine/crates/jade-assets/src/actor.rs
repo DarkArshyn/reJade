@@ -838,9 +838,7 @@ mod tests {
             );
         }
     }
-    #[test]
-    fn cached_sheath_preserves_replay_and_reload() {
-        let mut actor = Actor::decode(&fixture(), 1).unwrap();
+    fn synthetic_sheath() -> Vec<u8> {
         let mut data = b"RJSHT001".to_vec();
         data.extend(0u32.to_le_bytes());
         for value in [1f32, 0.5, 0.5, 0., 0., -10., 1., 0., 0.] {
@@ -851,6 +849,135 @@ mod tests {
                 data.extend(value.to_le_bytes());
             }
         }
+        data
+    }
+
+    fn pose_bits(world: &[Matrix]) -> Vec<[[u32; 4]; 4]> {
+        world
+            .iter()
+            .map(|m| m.map(|row| row.map(f32::to_bits)))
+            .collect()
+    }
+
+    #[test]
+    fn fractional_sheath_queries_preserve_whole_steps() {
+        let mut actor = Actor::decode(&fixture(), 1).unwrap();
+        let data = synthetic_sheath();
+        actor.load_sheath(&data).unwrap();
+        let checkpoint = || {
+            let cursor = actor.sheath_cursor.borrow();
+            let (index, state) = cursor.as_ref().unwrap();
+            (*index, state.component_bits())
+        };
+        let first = pose_bits(&actor.evaluated_world(9.003));
+        let saved = checkpoint();
+        assert_eq!(saved.0, 1125);
+        let second = pose_bits(&actor.evaluated_world(9.005));
+        assert_ne!(first, second);
+        assert_eq!(checkpoint(), saved);
+        assert_eq!(pose_bits(&actor.evaluated_world(9.005)), second);
+        assert_eq!(checkpoint(), saved);
+        actor.evaluated_world(11.);
+        assert_eq!(checkpoint().0, 1375);
+        assert_eq!(pose_bits(&actor.evaluated_world(9.003)), first);
+        assert_eq!(checkpoint(), saved);
+        actor.load_sheath(&data).unwrap();
+        assert!(actor.sheath_cursor.borrow().is_none());
+    }
+
+    fn blend_actor() -> Actor {
+        let path = std::env::var("REJADE_BLEND_SCENE").unwrap();
+        crate::Scene::load(std::path::Path::new(&path))
+            .unwrap()
+            .actor
+            .unwrap()
+    }
+
+    fn saved_pose(actor: &Actor) -> Option<Vec<[[u32; 4]; 4]>> {
+        actor
+            .step
+            .as_ref()
+            .unwrap()
+            .seed
+            .borrow()
+            .as_deref()
+            .map(pose_bits)
+    }
+
+    fn move_once(actor: &Actor) {
+        actor.advance_step([-1., 0.], true, 1. / 60.);
+    }
+
+    #[test]
+    #[ignore = "Requires REJADE_BLEND_SCENE with original movement assets"]
+    fn initial_blend_uses_last_evaluated_pose() {
+        let start = |times: &[f64]| {
+            let actor = blend_actor();
+            let mut expected = None;
+            assert_eq!(saved_pose(&actor), expected);
+            for &time in times {
+                expected = Some(pose_bits(&actor.evaluated_world(time)));
+                assert_eq!(saved_pose(&actor), expected);
+            }
+            move_once(&actor);
+            assert!(actor.step.as_ref().unwrap().seconds.get().is_some());
+            assert_eq!(saved_pose(&actor), expected);
+            let pose = pose_bits(&actor.evaluated_world(15.));
+            assert_eq!(saved_pose(&actor), expected);
+            pose
+        };
+        let unseeded = start(&[]);
+        let one = start(&[1.]);
+        let two = start(&[2.]);
+        assert_ne!(unseeded, one);
+        assert_ne!(unseeded, two);
+        assert_ne!(one, two);
+        assert_eq!(start(&[1., 1., 1.]), one);
+        assert_eq!(start(&[1., 2.]), two);
+        assert_eq!(start(&[2., 1.]), one);
+    }
+
+    #[test]
+    #[ignore = "Requires REJADE_BLEND_SCENE with original movement assets"]
+    fn converged_movement_retains_pose_history_across_reset() {
+        let run = |time: f64, refresh: bool| {
+            let actor = blend_actor();
+            let seed = pose_bits(&actor.evaluated_world(time));
+            move_once(&actor);
+            let start = pose_bits(&actor.evaluated_world(15.));
+            for _ in 1..120 {
+                move_once(&actor);
+            }
+            let moving = pose_bits(&actor.evaluated_world(16.));
+            assert_eq!(saved_pose(&actor).as_ref(), Some(&seed));
+            actor.advance_step([0., 0.], false, 0.);
+            assert_eq!(saved_pose(&actor).as_ref(), Some(&seed));
+            if refresh {
+                let replacement = pose_bits(&actor.evaluated_world(2.));
+                assert_ne!(replacement, seed);
+                assert_eq!(saved_pose(&actor), Some(replacement));
+            }
+            move_once(&actor);
+            let restart = pose_bits(&actor.evaluated_world(22.));
+            (seed, start, moving, restart)
+        };
+        let (a, first, moving, restart) = run(1., false);
+        let (b, second, later, other_restart) = run(2., false);
+        assert_ne!(first, second);
+        assert_eq!(moving, later);
+        assert_ne!(a, b);
+        assert_eq!(restart, first);
+        assert_eq!(other_restart, second);
+        let (_, before, during, refreshed) = run(1., true);
+        assert_eq!(before, first);
+        assert_eq!(during, moving);
+        assert_eq!(refreshed, second);
+    }
+
+    #[test]
+    fn cached_sheath_preserves_replay_and_reload() {
+        let mut actor = Actor::decode(&fixture(), 1).unwrap();
+        let mut data = synthetic_sheath();
         actor.load_sheath(&data).unwrap();
         check_replay(&actor);
         assert_ne!(actor.positions(0.), actor.positions(4.));

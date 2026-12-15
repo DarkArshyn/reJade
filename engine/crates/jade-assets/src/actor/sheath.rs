@@ -166,6 +166,13 @@ impl Sheath {
 }
 
 #[cfg(test)]
+impl State {
+    pub(super) fn component_bits(&self) -> [[u32; 3]; 3] {
+        [self.point, self.velocity, self.previous].map(|v| v.map(f32::to_bits))
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     fn fixture() -> Vec<u8> {

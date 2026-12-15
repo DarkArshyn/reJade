@@ -829,6 +829,14 @@ A passing Vulkan smoke run does not prove original-game pixel parity.
 
 ## Platform and tool validation
 
+### Validation strategy
+
+Use Windows for daily development and focused tests. Keep reproducible
+commands, fixture inventories and tool versions. Add native runs when
+a change poses platform-specific risks and consolidate across platforms
+at appropriate milestones. The [actor evaluation tests](docs/observations/2026-12-15-actor-evaluation.md)
+were validated on Windows only.
+
 ### Latest cross-platform validation
 
 The corrected source candidate was validated on Windows during the

@@ -91,8 +91,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 132 Rust tests compiled across 24 files in the Windows inventory,
-  with 98 default tests and 34 ignored tests requiring private fixtures.
+* Keep 135 Rust tests compiled across 24 files in the Windows inventory,
+  with 99 default tests and 36 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -104,7 +104,7 @@ stress runs, integrations and binary comparisons separately.
 |---|---:|---:|
 | apps/jade-viewer/src/direction_input.rs | 1 | 0 |
 | apps/jade-viewer/src/main.rs | 9 | 0 |
-| crates/jade-assets/src/actor.rs | 18 | 6 |
+| crates/jade-assets/src/actor.rs | 21 | 8 |
 | crates/jade-assets/src/actor/sheath.rs | 1 | 0 |
 | crates/jade-assets/src/actor/step.rs | 8 | 3 |
 | crates/jade-assets/src/actor/step/blend.rs | 7 | 6 |
@@ -138,11 +138,17 @@ includes three new public tests in `actor::step::tests`:
 * `camera_horizontal_threshold_is_strict_per_axis` checks degenerate axes and threshold boundaries.
 * `camera_matches_world_through_rotated_placement` compares independent actors through movement and reset.
 
-The 98 public tests include these three. Together with 34 private cases
+The 98 public tests in that replay include these three. Together with 34 private cases
 they make 132 Rust tests per host. Across three hosts the candidate ran
 294 public and 102 private cases (396 executions). The 285 baseline
 executions, 702 sample comparisons, 36 integrations and three independent
 smokes are separate. The temporary trace test is outside this inventory.
+
+The [actor evaluation follow-up](observations/2026-12-15-actor-evaluation.md)
+passed 99 default and 36 individually selected private tests on Windows.
+The synthetic case `actor::tests::fractional_sheath_queries_preserve_whole_steps`
+runs by default. The two new Package cases below reuse Blend. Native
+Manjaro and macOS validation is deferred for this addition.
 
 ## Explicit Python integration scripts
 
@@ -219,8 +225,8 @@ Require one selected test. The names point to the source under
 reasons are missing private inputs, not GPU requirements. No live game
 or GPU is needed to compare archived bytes.
 
-* **Package** — 14 private tests with no external comparison files.
-  [Profiles, results and exact replay commands](observations/2026-12-12-prepared-package-tests.md) cover all 14.
+* **Package** — 16 private tests with no external comparison files.
+  [Profiles, results and exact replay commands](observations/2026-12-12-prepared-package-tests.md) cover the original 14.
   On Windows the complete RJ menu passed 11. The three “only” rows
   require earlier motion profiles. All 14 passed with the listed inputs.
   The native balcony height is embedded in the test.
@@ -255,6 +261,8 @@ actor with matching sheath. Keep references outside runtime packages.
 | Exact module and function | Environment | Additional files or format | Class |
 |---|---|---|---|
 | `actor::tests::source_idle_native_rotations_and_sheath` | `REJADE_ACTOR_FIXTURE` | idle + sheath + idleposes | Mixed |
+| `actor::tests::initial_blend_uses_last_evaluated_pose` | `REJADE_BLEND_SCENE` | Blend | Package |
+| `actor::tests::converged_movement_retains_pose_history_across_reset` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::tests::source_grounded_balcony_upload` | `REJADE_BALCONY_SCENE` | Base | Package |
 | `actor::tests::source_cached_sheath_matches_replay` | `REJADE_ACTOR_FIXTURE` | Actor + sheath | Package |
 | `actor::tests::source_lighting_parity` | `REJADE_ACTOR_FIXTURE` | sheath + actorlight + lightingposes | Python |
