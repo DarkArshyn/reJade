@@ -91,8 +91,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 129 Rust tests compiled across 24 files in the Windows inventory,
-  with 95 default tests and 34 ignored tests requiring private fixtures.
+* Keep 132 Rust tests compiled across 24 files in the Windows inventory,
+  with 98 default tests and 34 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -100,13 +100,13 @@ stress runs, integrations and binary comparisons separately.
   with 94 passing tests and 34 ignored tests per platform on 2026-12-12.
   Live Vulkan validation and private fixture coverage remain separate.
 
-| engine/ path | Test attributes | Ignored |
+| engine/ path | Tests compiled per host | Ignored |
 |---|---:|---:|
 | apps/jade-viewer/src/direction_input.rs | 1 | 0 |
 | apps/jade-viewer/src/main.rs | 9 | 0 |
 | crates/jade-assets/src/actor.rs | 18 | 6 |
 | crates/jade-assets/src/actor/sheath.rs | 1 | 0 |
-| crates/jade-assets/src/actor/step.rs | 5 | 3 |
+| crates/jade-assets/src/actor/step.rs | 8 | 3 |
 | crates/jade-assets/src/actor/step/blend.rs | 7 | 6 |
 | crates/jade-assets/src/actor/step/release.rs | 2 | 2 |
 | crates/jade-assets/src/actor/step/turn.rs | 9 | 7 |
@@ -126,6 +126,23 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-render-vulkan/src/frame_timing.rs | 1 | 0 |
 | crates/jade-render-vulkan/src/uv_motion.rs | 2 | 0 |
 | crates/jade-render-vulkan/src/window.rs | 2 | 0 |
+
+The viewer's main.rs contains ten test attributes. Windows compiles the
+locked-profile case and Unix compiles the dangling-profile case, so each
+host runs nine tests from that file.
+
+The [December 15 movement replay](observations/2026-12-15-camera-relative-movement.md)
+includes three new public tests in `actor::step::tests`:
+
+* `camera_axes_and_diagonals` checks rotated and non-orthogonal axes.
+* `camera_horizontal_threshold_is_strict_per_axis` checks degenerate axes and threshold boundaries.
+* `camera_matches_world_through_rotated_placement` compares independent actors through movement and reset.
+
+The 98 public tests include these three. Together with 34 private cases
+they make 132 Rust tests per host. Across three hosts the candidate ran
+294 public and 102 private cases (396 executions). The 285 baseline
+executions, 702 sample comparisons, 36 integrations and three independent
+smokes are separate. The temporary trace test is outside this inventory.
 
 ## Explicit Python integration scripts
 

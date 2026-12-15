@@ -33,6 +33,23 @@ pub(super) struct Step {
     pub yaw: Cell<f32>,
     pub offset: Cell<[f32; 3]>,
 }
+
+fn camera_direction(direction: [f32; 2], camera: [f32; 13]) -> [f32; 2] {
+    let right = [camera[3], camera[4]];
+    let forward = [camera[9], camera[10]];
+    let norm = |v: [f32; 2]| {
+        let n = v[0].hypot(v[1]);
+        if n > 1e-6 {
+            v.map(|x| x / n)
+        } else {
+            [0.; 2]
+        }
+    };
+    let right = norm(right);
+    let forward = norm(forward);
+    std::array::from_fn(|i| right[i] * direction[0] + forward[i] * direction[1])
+}
+
 impl Actor {
     pub fn load_step(&mut self, data: &[u8]) -> io::Result<()> {
         let clip = Actor::decode(data, self.vertices.len())?;
@@ -271,6 +288,17 @@ impl Actor {
         step.yaw.set(yaw);
         step.seconds.set(Some(next));
     }
+    /// Project the Prince preview input onto the camera's horizontal axes.
+    pub fn advance_step_camera(
+        &self,
+        direction: [f32; 2],
+        enabled: bool,
+        dt: f64,
+        camera: [f32; 13],
+    ) {
+        self.advance_step_world(camera_direction(direction, camera), enabled, dt);
+    }
+
     /// Horizontal world command transformed into the actor's placement basis.
     pub fn advance_step_world(&self, direction: [f32; 2], enabled: bool, dt: f64) {
         let local = self.placement.map_or(direction, |(_, m)| {
@@ -391,6 +419,142 @@ fn advance(time: f64, dt: f64, end: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn camera(right: [f32; 2], forward: [f32; 2]) -> [f32; 13] {
+        let mut view = [0.; 13];
+        view[3..5].copy_from_slice(&right);
+        view[9..11].copy_from_slice(&forward);
+        view[5] = 7.;
+        view[11] = -9.;
+        view
+    }
+
+    #[test]
+    fn camera_axes_and_diagonals() {
+        let view = camera([0., 2.], [-3., 0.]);
+        for (input, world) in [
+            ([1., 0.], [0., 1.]),
+            ([-1., 0.], [0., -1.]),
+            ([0., 1.], [-1., 0.]),
+            ([0., -1.], [1., 0.]),
+            ([1., 1.], [-1., 1.]),
+            ([0., 0.], [0., 0.]),
+        ] {
+            assert_eq!(camera_direction(input, view), world);
+        }
+        // A 3-4-5 axis and a parallel X contribution. Keep the combined length.
+        let skew = camera([3., 4.], [2., 0.]);
+        assert_eq!(camera_direction([1., 1.], skew), [1.6, 0.8]);
+    }
+
+    #[test]
+    fn camera_horizontal_threshold_is_strict_per_axis() {
+        let limit = 1e-6_f32;
+        for length in [0., limit.next_down(), limit] {
+            let view = camera([length, 0.], [0., -2.]);
+            assert_eq!(camera_direction([1., 1.], view), [0., -1.]);
+        }
+        let view = camera([limit.next_up(), 0.], [0., limit]);
+        assert_eq!(camera_direction([1., 1.], view), [1., 0.]);
+        assert_eq!(
+            camera_direction([1., 1.], camera([0.; 2], [0.; 2])),
+            [0.; 2]
+        );
+    }
+
+    // A vertex-free skeleton, with a translating extra root for movement clips.
+    fn skeleton(count: u32, rate: f32, duration: f32) -> Vec<u8> {
+        let mut data = b"RJACT001".to_vec();
+        let moving = count == 63;
+        for word in [
+            count,
+            u32::from(moving),
+            0,
+            rate.to_bits(),
+            duration.to_bits(),
+        ] {
+            data.extend(word.to_le_bytes());
+        }
+        for bone in 0..count {
+            let parent = if moving && bone < 62 { 62_i32 } else { -1 };
+            data.extend(parent.to_le_bytes());
+            for i in 0..16 {
+                data.extend(f32::from(i % 5 == 0).to_le_bytes());
+            }
+        }
+        if moving {
+            for word in [62_u32, 1, 2] {
+                data.extend(word.to_le_bytes());
+            }
+            for value in [0., 0., 0., 0., 0., duration, 0., -1., 0., 0.] {
+                data.extend(value.to_le_bytes());
+            }
+        }
+        data
+    }
+
+    #[test]
+    fn camera_matches_world_through_rotated_placement() {
+        let view = camera([0., 2.], [-3., 0.]);
+        let make_actor = || {
+            let mut actor = Actor::decode(&skeleton(62, 12., 6.), 0).unwrap();
+            actor.placement = Some((
+                0,
+                [
+                    [0., 1., 0., 0.],
+                    [-1., 0., 0., 0.],
+                    [0., 0., 1., 0.],
+                    [0., 0., 0., 1.],
+                ],
+            ));
+            actor
+        };
+        let (mut world, mut relative) = (make_actor(), make_actor());
+        world.advance_step_world([1., 0.], true, 0.25);
+        relative.advance_step_camera([0., -1.], true, 0.25, view);
+        assert!(!world.has_step() && !relative.has_step());
+        for actor in [&mut world, &mut relative] {
+            actor.load_step(&skeleton(63, 12., 6.)).unwrap();
+            actor
+                .load_locomotion([
+                    &skeleton(63, 15., 10.),
+                    &skeleton(63, 15., 11.),
+                    &skeleton(63, 5., 20.),
+                ])
+                .unwrap();
+        }
+        let state = |actor: &Actor| {
+            let step = actor.step.as_ref().unwrap();
+            (
+                step.offset.get(),
+                step.yaw.get(),
+                step.phase.get(),
+                step.seconds.get(),
+            )
+        };
+        let check = |input, expected, enabled, dt| {
+            world.advance_step_world(expected, enabled, dt);
+            relative.advance_step_camera(input, enabled, dt, view);
+            assert_eq!(state(&world), state(&relative));
+            assert_eq!(world.evaluated_world(0.), relative.evaluated_world(0.));
+        };
+        check([0., -1.], [1., 0.], true, 0.25);
+        assert_eq!(state(&relative), ([0., -0.5, 0.], 0., 0, Some(0.25)));
+        let before = state(&relative);
+        for dt in [0., -0.1, 1.1, f64::NAN, f64::INFINITY] {
+            check([1., 0.], [0., 1.], true, dt);
+            assert_eq!(state(&relative), before);
+        }
+        check([1., 1.], [-1., 1.], true, 0.5);
+        assert_eq!(state(&relative).2, 1);
+        check([0.; 2], [0.; 2], true, 0.1);
+        assert_eq!(state(&relative).2, 2);
+        check([0.; 2], [0.; 2], true, 0.8);
+        assert_eq!(state(&relative).2, 3);
+        check([-1., 0.], [0., -1.], true, 0.1);
+        check([1., 0.], [0., 1.], false, f64::NAN);
+        assert_eq!(state(&relative), ([0.; 3], 0., 0, None));
+    }
+
     #[test]
     #[ignore = "Requires REJADE_WALK_SCENE prepared from original resources"]
     fn original_continuous_walk_stop_restart_and_frame_rates() {

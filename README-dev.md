@@ -2,7 +2,7 @@
 
 [Project overview](README.md) · [Native engine guide](engine/README.md) · [Research observations](docs/observations/)
 
-**Documentation snapshot: 2026-12-14**
+**Documentation snapshot: 2026-12-15**
 
 This guide is the entry point for project development, offline research,
 resource preparation and reproducible validation. Use the native engine
@@ -250,6 +250,28 @@ For GUI workflows, verify that tkinter can open a window:
 ```
 
 Keep `$pythonPath` available in the PowerShell session for the commands documented below.
+
+Before a graphics campaign, activate the intended existing environment
+if needed and record the exact interpreter used by the launcher. For
+example, in Bash use `source "$VENV/bin/activate"` with the selected
+environment directory. Run this check with that same interpreter before
+expensive builds, in a graphical session:
+
+```shell
+python3 -c 'import sys, platform, tkinter as tk, numpy, PIL; print(sys.executable, sys.version, platform.machine(), numpy.__version__, PIL.__version__); root=tk.Tk(); print(root.tk.call("package","provide","Tk")); root.destroy()'
+```
+
+On Windows use the selected PowerShell interpreter (`& $pythonPath`)
+in place of `python3`. Stop on missing imports, a failed Tk window or an
+unexpected architecture. Do not install or update dependencies automatically.
+The virtual environment serves the research tools. The Rust viewer can run
+without it.
+
+Reuse verified inputs from any location by checking the inventory and
+hashes before copying to a fresh local workspace. Preserve failed logs,
+repeat only the affected stage in a new directory when inputs and code
+are unchanged, then recheck sources and inputs. Collect commands, versions,
+exit codes and selected logs separately from proprietary files.
 
 A repository-local virtual environment may also be used. The `.venvs/` directory is excluded from version control.
 
@@ -845,6 +867,10 @@ warnings and remaining limitations. See [engine validation](engine/README.md#tes
 for Rust and Vulkan-specific checks.
 
 ### Native engine validation
+
+The [December 15 movement replay](docs/observations/2026-12-15-camera-relative-movement.md)
+passed 98 public and 34 individually selected private Rust tests per host.
+It reused prepared resources. The December 14 totals above remain historical.
 
 The initial Linux and macOS rendering checks took place on 2026-11-14.
 Subsequent native builds, tests and runtime integrations are recorded in

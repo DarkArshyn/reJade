@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Developer guide](../README-dev.md) · [Research observations](../docs/observations/)
 
-**Documentation snapshot: 2026-12-14**
+**Documentation snapshot: 2026-12-15**
 
 The `engine/` directory contains the experimental native Rust/Vulkan
 implementation of reJade, using `ash` and prepared diagnostic packages.
@@ -432,7 +432,7 @@ The Rust workspace has four crates. Their current boundaries are pragmatic proto
 
 | Crate | Responsibility |
 | --- | --- |
-| `jade-assets` | Package loading/validation plus actor/effect evaluation, mutable diagnostic state and native UI logic |
+| `jade-assets` | Package loading/validation, CPU-side movement command projection, actor/effect evaluation, mutable diagnostic state and native UI logic |
 | `jade-render` | Backend-independent adapter/probe diagnostics; not yet a general rendering contract |
 | `jade-render-vulkan` | Vulkan resources, pipelines and presentation; also schedules selected actor/effect updates in the current prototype |
 | `jade-viewer` | Window/event handling, input, native menu, diagnostics and viewer state |
@@ -760,6 +760,12 @@ actual RADV and KosmicKrisp libraries confirmed in the loader logs.
 See the [consolidated campaign](../docs/observations/2026-12-13-cross-platform-consolidation.md#native-results-on-2026-12-14)
 and the [validation inventory](../docs/validation-inventory.md) for exact
 counts, input requirements, hashes, warnings and execution scope.
+
+The [December 15 camera-relative movement replay](../docs/observations/2026-12-15-camera-relative-movement.md)
+raised the public count from 95 to 98 per host (77 in jade-assets, 11 in
+jade-render-vulkan and 10 in jade-viewer). All 34 private cases passed
+separately. The 234 before/after samples matched on each host. The viewer
+still controls timing and presentation. Strict Clippy retained 17 diagnostics.
 
 ### Validation methods
 
