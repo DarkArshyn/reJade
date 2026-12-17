@@ -1026,6 +1026,39 @@ mod tests {
         data
     }
     #[test]
+    fn actor_preparation_requests_only_the_required_view_inputs() {
+        let mut scene = crate::Scene::decode(&crate::tests::fixture()).unwrap();
+        let empty = scene.prepare_actor(0., GeneratedLight::Dynamic, || panic!(), || panic!());
+        assert!(empty.vertices.is_empty() && empty.reflection_uvs.is_empty());
+
+        scene.actor = Some(Actor::decode(&fixture(), 1).unwrap());
+        let plain = scene.prepare_actor(0., GeneratedLight::Dynamic, || [0.; 3], || panic!());
+        assert_eq!(plain.vertices.len(), 1);
+        assert!(plain.reflection_uvs.is_empty());
+
+        scene.reflection = Some(crate::reflection::Reflection {
+            first: 0,
+            count: 1,
+            layer: 0,
+            tint: [1.; 3],
+        });
+        let axes = || ([1., 0., 0.], [0., 1., 0.]);
+        let unlit = scene.prepare_actor(0., GeneratedLight::Dynamic, || [0.; 3], axes);
+        assert_eq!(plain.vertices, unlit.vertices);
+        assert!(unlit.reflection_uvs.is_empty());
+
+        scene
+            .actor
+            .as_mut()
+            .unwrap()
+            .load_lighting(&lighting_fixture(1))
+            .unwrap();
+        let lit = scene.prepare_actor(0., GeneratedLight::Dynamic, || [0.; 3], axes);
+        assert_eq!(lit.vertices.len(), 1);
+        assert_eq!(lit.reflection_uvs, vec![(0, [0., 0.5])]);
+    }
+
+    #[test]
     fn reflection_retains_normal_length_and_uses_upward_camera_convention() {
         let mut actor = Actor::decode(&fixture(), 1).unwrap();
         actor.load_lighting(&lighting_fixture(1)).unwrap();

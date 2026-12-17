@@ -2,7 +2,7 @@
 
 [Project overview](README.md) · [Native engine guide](engine/README.md) · [Research observations](docs/observations/)
 
-**Documentation snapshot: 2026-12-15**
+**Documentation snapshot: 2026-12-17**
 
 This guide is the entry point for project development, offline research,
 resource preparation and reproducible validation. Use the native engine
@@ -180,7 +180,7 @@ Python 3.14 and 3.15 were used during the recorded validation campaign. These ve
 
 #### Windows
 
-Install a native Python distribution with tkinter support.
+Use a native Python distribution. Include tkinter for workflows that use Tk.
 
 From PowerShell:
 
@@ -190,7 +190,7 @@ $pythonPath = (Get-Command python -ErrorAction Stop).Source
 
 #### Linux
 
-Install Python and the relevant Tk dependencies using the distribution's package manager.
+Install Python using the distribution's package manager. Add Tk for workflows that use it.
 
 On the tested Manjaro Linux environment, the additional `tk` package was required:
 
@@ -206,7 +206,7 @@ $pythonPath = (Get-Command python3 -ErrorAction Stop).Source
 
 #### macOS
 
-Use a native Python installation for the host architecture with tkinter support.
+Use native Apple Silicon Python. Include tkinter for workflows that use Tk.
 
 The recorded Apple Silicon validation used Python 3.15.2 from the [official Python distribution](https://www.python.org/downloads/macos/).
 
@@ -230,42 +230,47 @@ $venv = Join-Path $HOME '.venvs/rejade'
 $pythonPath = if ($IsWindows) { Join-Path $venv 'Scripts/python.exe' } else { Join-Path $venv 'bin/python' }
 ```
 
-Install the required Python packages:
+For manual setup, install only the packages needed by your workflow. This example sets up both image and numerical tools:
 
 ```powershell
 & $pythonPath -m pip install --upgrade pip
 & $pythonPath -m pip install Pillow numpy
 ```
 
-Verify the interpreter and dependencies:
+Before running a Python workflow, select the interpreter explicitly and
+record its path, version and architecture. Keep `$pythonPath` for subsequent
+commands. Python launchers should use `sys.executable` for Python children.
 
 ```powershell
-& $pythonPath -c "import sys, platform, PIL, numpy, tkinter; print(sys.version); print(platform.machine()); print('Pillow:', PIL.__version__); print('NumPy:', numpy.__version__); print('Tk:', tkinter.TkVersion)"
+& $pythonPath -c "import sys, platform; print(sys.executable, sys.version, platform.machine())"
 ```
 
-For GUI workflows, verify that tkinter can open a window:
+Check only the imports used by the selected workflow and record their
+versions. For example, when both Pillow and NumPy are needed, run
+
+```powershell
+& $pythonPath -c "import PIL, numpy; print('Pillow:', PIL.__version__); print('NumPy:', numpy.__version__)"
+```
+
+Only workflows using Tk require a Tk window check in a graphical session.
 
 ```powershell
 & $pythonPath -m tkinter
 ```
 
-Keep `$pythonPath` available in the PowerShell session for the commands documented below.
-
-Before a graphics campaign, activate the intended existing environment
-if needed and record the exact interpreter used by the launcher. For
-example, in Bash use `source "$VENV/bin/activate"` with the selected
-environment directory. Run this check with that same interpreter before
-expensive builds, in a graphical session:
+In Bash, activate the selected environment with `source "$VENV/bin/activate"`
+if needed. For a campaign using Tk, NumPy and Pillow together, run this
+combined check with the same interpreter before expensive builds.
 
 ```shell
 python3 -c 'import sys, platform, tkinter as tk, numpy, PIL; print(sys.executable, sys.version, platform.machine(), numpy.__version__, PIL.__version__); root=tk.Tk(); print(root.tk.call("package","provide","Tk")); root.destroy()'
 ```
 
-On Windows use the selected PowerShell interpreter (`& $pythonPath`)
-in place of `python3`. Stop on missing imports, a failed Tk window or an
-unexpected architecture. Do not install or update dependencies automatically.
-The virtual environment serves the research tools. The Rust viewer can run
-without it.
+On Windows use `& $pythonPath` in place of `python3`. Stop the affected
+workflow if a required import, architecture or window check fails.
+Validation launchers must never install or update packages automatically.
+CPU checks that do not use Tk need no Python display setup. The Rust
+viewer and Rust-only tests run without a Python environment.
 
 Reuse verified inputs from any location by checking the inventory and
 hashes before copying to a fresh local workspace. Preserve failed logs,
@@ -617,8 +622,15 @@ describes the diagnostic flags, capture and smoke options. See
 
 ## Actor diagnostics
 
-The next research boundary is bounded Prince movement and source-backed
-collision behavior on the balcony, not a general character controller.
+The balcony diagnostic supports ongoing research into Prince movement,
+contacts and collision behavior.
+
+Runtime architecture migration takes precedence over integrating additional
+collision mechanisms. The current priority is to clarify runtime ownership
+and update order.
+
+The next functional research boundary remains contact and collision
+behavior, not a general-purpose character controller.
 
 Use the [engine actor diagnostic](engine/README.md#prince-actor-diagnostic)
 for launch commands and the [actor sidecar specifications](docs/formats/actor-diagnostic-sidecars.md)
@@ -686,7 +698,15 @@ describe the research state at their respective dates.
 
 ## Testing and validation
 
-Start with public checks in a fresh tree **without original game data or
+For daily Windows work, start with the tests closest to the change.
+Expand coverage according to risk. For example, check affected private
+profiles for changes to asset loading and exercise presentation for changes
+to Vulkan synchronization. See the [validation strategy](#validation-strategy)
+for native platform coverage.
+
+Use the full procedure below for qualification milestones. A focused check
+does not require a Full rebuild, all research suites or every graphics
+integration. For full qualification, start with public checks in a fresh tree **without original game data or
 generated packages**. Use a separate tree for private resource and GPU
 integrations. Keep original inputs read-only and use new output directories.
 
@@ -739,26 +759,29 @@ The 2026-11-26 validation covered 39 PowerShell files.
 #### Synthetic tests
 
 ```powershell
-Get-ChildItem -LiteralPath ./tests -File -Filter 'Test-*.ps1' | Sort-Object Name | ForEach-Object { $timer = [Diagnostics.Stopwatch]::StartNew(); & pwsh -NoProfile -File $_.FullName; $exitCode = $LASTEXITCODE; $timer.Stop(); [PSCustomObject]@{Test=$_.Name;ExitCode=$exitCode;Seconds=[math]::Round($timer.Elapsed.TotalSeconds,2)} }
 $results = @(Get-ChildItem -LiteralPath ./tests -File -Filter 'Test-*.ps1' | Sort-Object Name | ForEach-Object { $timer = [Diagnostics.Stopwatch]::StartNew(); & pwsh -NoProfile -File $_.FullName | Out-Host; $exitCode = $LASTEXITCODE; $timer.Stop(); [PSCustomObject]@{Test=$_.Name;ExitCode=$exitCode;Seconds=[math]::Round($timer.Elapsed.TotalSeconds,2)} })
 $results | Format-Table -AutoSize
 if ($results.Count -eq 0 -or @($results | Where-Object { $_.ExitCode -ne 0 }).Count -gt 0) { throw "PowerShell synthetic validation failed." }
 ```
 
-Each test suite runs in a separate PowerShell process. All exit codes must be zero.
+The loop runs each suite once in a separate PowerShell process. All exit codes must be zero.
 
 The baseline synthetic campaign performs 398 checks across eleven PowerShell suites.
 
 This result was obtained on all three platforms during the 2026-11-26 validation, and on Windows and Linux during the 2026-12-12 clean-checkout campaign. The macOS clean-checkout campaign additionally enabled the optional Pillow comparison, resulting in 399 checks.
 
-An additional independent DDS comparison can be enabled by explicitly selecting a Python interpreter with Pillow installed. Configure `$pythonPath` as described in [Research tool setup](#research-tool-setup):
+For the optional Pillow comparison, configure `$pythonPath` as described
+in [Research tool setup](#research-tool-setup). To run each suite once with
+this option, pass `-PythonPath $pythonPath` only for `Test-DDSPreview.ps1`
+in the loop above. For a targeted DDS check, use this command instead of
+the full loop. No additional run is required after the loop.
 
 ```powershell
 pwsh -NoProfile -File ./tests/Test-DDSPreview.ps1 -PythonPath $pythonPath
 ```
 With this optional comparison enabled, the DDS suite performs 37 synthetic checks instead of 36, including five exact RGBA comparisons against Pillow.
 
-This produces 399 synthetic PowerShell/C# checks across the eleven suites. The corrected December 13–14 candidate passed this count on all three platforms.
+This produces 399 synthetic PowerShell/C# checks across the eleven suites. The candidate qualified on 2026-12-13 and 2026-12-14 passed this count on all three platforms.
 
 #### Tests with original game resources
 
@@ -817,7 +840,7 @@ From the repository root, using the Python interpreter configured in [Research t
 
 During the initial reJade migration on 2026-12-12, the default Python unit-test discovery workflow passed 216 tests on Windows, and all 187 Python source, test and tool files passed syntax validation.
 
-The subsequent clean-checkout validation passed 222 tests per platform. The corrected December 13–14 candidate passed **249 tests per platform**, with 193 Python files parsed.
+The subsequent clean-checkout validation passed 222 tests per platform. The candidate qualified on 2026-12-13 and 2026-12-14 passed **249 tests per platform**, with 193 Python files parsed.
 
 Integration scripts are separate from the default unit-test discovery workflow. They may require original game resources, locally generated packages, private native captures or a working Vulkan environment.
 
@@ -835,12 +858,17 @@ Use Windows for daily development and focused tests. Keep reproducible
 commands, fixture inventories and tool versions. Add native runs when
 a change poses platform-specific risks and consolidate across platforms
 at appropriate milestones. The [actor evaluation tests](docs/observations/2026-12-15-actor-evaluation.md)
-were validated on Windows only.
+were validated on Windows only. The [CPU actor preparation follow-up](docs/observations/2026-12-16-actor-preparation.md)
+uses a synthetic default test and compares complete vertex and reflection
+outputs on Windows. Use identical camera inputs for geometry comparisons
+because fixed capture time alone does not freeze menu motion.
 
-### Latest cross-platform validation
+<a name="latest-cross-platform-validation"></a>
+
+### Latest full cross-platform qualification
 
 The corrected source candidate was validated on Windows during the
-December 13 campaign and independently replayed by the project owner on
+2026-12-13 campaign and independently replayed by the project owner on
 native Manjaro and macOS on **2026-12-14**. These are candidate results, not results attributed to
 the earlier reference commit `05bb02f`.
 
@@ -874,11 +902,13 @@ for the source provenance, environments, exact hashes, driver evidence,
 warnings and remaining limitations. See [engine validation](engine/README.md#testing-and-validation)
 for Rust and Vulkan-specific checks.
 
-### Native engine validation
+<a name="native-engine-validation"></a>
 
-The [December 15 movement replay](docs/observations/2026-12-15-camera-relative-movement.md)
+### Subsequent native engine validation
+
+The [2026-12-15 movement replay](docs/observations/2026-12-15-camera-relative-movement.md)
 passed 98 public and 34 individually selected private Rust tests per host.
-It reused prepared resources. The December 14 totals above remain historical.
+It reused prepared resources. The 2026-12-14 totals above remain historical.
 
 The initial Linux and macOS rendering checks took place on 2026-11-14.
 Subsequent native builds, tests and runtime integrations are recorded in
@@ -991,7 +1021,7 @@ Following the project rename from OpenJade to reJade, the updated research toolc
 | Ghidra Headless | Targeted camera analysis passed |
 | Final menu and native UI binary payload comparisons | 37/37 identical |
 | Vulkan validation sessions | 17 |
-| Presented Vulkan frames | 20,096 |
+| Vulkan frames reported by software | 20,096 |
 | Reported Vulkan validation errors | 0 |
 
 The PowerShell checks with original resources include the synthetic checks. The optional native miniLZO differential comparison was not repeated during this migration.
@@ -1004,13 +1034,16 @@ Strict Clippy validation remains blocked by 17 diagnostics also reproduced again
 
 The current locally generated reference package is located under `reports/generated/tsot/`.
 
-Post-migration clean-checkout builds and default automated tests have subsequently been validated on Linux and macOS. Both also presented frames with regenerated packages at `05bb02f`.
+Post-migration clean-checkout builds and default automated tests have subsequently been validated on Linux and macOS. Both also ran the viewer with regenerated packages at `05bb02f`.
 
 These results do not establish original-game pixel parity, complete runtime fidelity or game playability.
 
 </details>
 
 ### Clean-checkout cross-platform validation
+
+<details>
+<summary>Source-only campaign on 2026-12-12</summary>
 
 <a name="validated-environments-1"></a>
 <a name="validation-results-1"></a>
@@ -1032,6 +1065,8 @@ did not establish live rendering with regenerated game-derived packages.
 
 See the [clean-checkout validation report](docs/observations/2026-12-12-clean-checkout-validation.md)
 for the full environment matrix, test details and limitations.
+
+</details>
 
 ### Scope and limitations
 

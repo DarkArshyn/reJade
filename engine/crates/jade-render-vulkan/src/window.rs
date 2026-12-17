@@ -502,34 +502,29 @@ impl Presenter {
             ) {
                 actor.set_idle_active(actor_seconds >= start, start);
             }
-            let actor_positions = self
+            let prepared = self
                 .scene
                 .as_ref()
-                .and_then(|s| s.actor.as_ref())
-                .map(|a| {
-                    let camera = self
-                        .menu_frame
-                        .map(|(camera, _)| [camera[0], camera[1], camera[2]])
-                        .unwrap_or_else(|| {
-                            self.scene.as_ref().unwrap().camera[..3].try_into().unwrap()
-                        });
-                    a.render_vertices_for_camera(actor_seconds, camera, self.generated_light)
-                })
-                .unwrap_or_default();
-            let reflection_uvs = self
-                .scene
-                .as_ref()
-                .and_then(|s| {
-                    let r = s.reflection?;
-                    let actor = s.actor.as_ref()?;
-                    let (right, up) = self
-                        .menu_frame
-                        .map(|(c, _)| (c[4..7].try_into().unwrap(), c[8..11].try_into().unwrap()))
-                        .unwrap_or((
-                            s.camera[3..6].try_into().unwrap(),
-                            s.camera[6..9].try_into().unwrap(),
-                        ));
-                    Some(actor.reflection_uvs(actor_seconds, r.first, r.count, right, up))
+                .map(|scene| {
+                    scene.prepare_actor(
+                        actor_seconds,
+                        self.generated_light,
+                        || {
+                            self.menu_frame
+                                .map(|(camera, _)| [camera[0], camera[1], camera[2]])
+                                .unwrap_or_else(|| scene.camera[..3].try_into().unwrap())
+                        },
+                        || {
+                            self.menu_frame
+                                .map(|(c, _)| {
+                                    (c[4..7].try_into().unwrap(), c[8..11].try_into().unwrap())
+                                })
+                                .unwrap_or((
+                                    scene.camera[3..6].try_into().unwrap(),
+                                    scene.camera[6..9].try_into().unwrap(),
+                                ))
+                        },
+                    )
                 })
                 .unwrap_or_default();
             let (palms, curtain, mut rain, mut splash, mut birds, mut pollen, mut fog, mut flight) =
@@ -642,8 +637,8 @@ impl Presenter {
                 self.gamma,
                 (&self.native_ui, &self.native_opacities),
                 AnimationFrame {
-                    actor: &actor_positions,
-                    reflection_uvs: &reflection_uvs,
+                    actor: &prepared.vertices,
+                    reflection_uvs: &prepared.reflection_uvs,
                     elapsed: self
                         .fixed_seconds
                         .map(f64::from)

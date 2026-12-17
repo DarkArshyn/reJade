@@ -133,7 +133,9 @@ Windows is the primary development platform. The prototype and selected research
 | Linux | x86_64 | Experimental<br>Validated on Manjaro with AMD RADV |
 | macOS | ARM64 | Experimental<br>Validated on Apple Silicon with KosmicKrisp |
 
-The latest validation campaign, consolidated on **2026-12-14**, confirmed successful native builds, automated tests, reproducible menu resources and Vulkan rendering on Windows, Linux and macOS.
+The full cross-platform validation campaign, consolidated on **2026-12-14**, confirmed successful native builds, automated tests, reproducible menu resources and Vulkan rendering on Windows, Linux and macOS.
+
+Further Rust validation covered all three platforms on **2026-12-15**. Subsequent Rust checks for actor evaluation and preparation ran on Windows only.
 
 These results demonstrate progress toward cross-platform compatibility, but do not establish complete game support or visual fidelity.
 

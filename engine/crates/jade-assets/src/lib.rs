@@ -78,7 +78,40 @@ pub struct Scene {
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
+/// Owned CPU data for the actor passes of one view.
+#[derive(Default)]
+pub struct PreparedActor {
+    pub vertices: Vec<actor::RenderVertex>,
+    pub reflection_uvs: Vec<(usize, [f32; 2])>,
+}
+
 impl Scene {
+    /// Resolve view inputs only when their pass runs. Pose evaluation can
+    /// update transition history, so keep the two requests in this order.
+    pub fn prepare_actor(
+        &self,
+        seconds: f64,
+        light: actor::GeneratedLight,
+        camera_position: impl FnOnce() -> [f32; 3],
+        reflection_axes: impl FnOnce() -> ([f32; 3], [f32; 3]),
+    ) -> PreparedActor {
+        let Some(actor) = &self.actor else {
+            return PreparedActor::default();
+        };
+        let vertices = actor.render_vertices_for_camera(seconds, camera_position(), light);
+        let reflection_uvs = self
+            .reflection
+            .map(|r| {
+                let (right, up) = reflection_axes();
+                actor.reflection_uvs(seconds, r.first, r.count, right, up)
+            })
+            .unwrap_or_default();
+        PreparedActor {
+            vertices,
+            reflection_uvs,
+        }
+    }
+
     pub fn load(path: &Path) -> io::Result<Self> {
         let file = std::fs::File::open(path)?;
         if file.metadata()?.len() > 256 * 1024 * 1024 {
@@ -653,7 +686,7 @@ impl Scene {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn fixture() -> Vec<u8> {
+    pub(super) fn fixture() -> Vec<u8> {
         let mut b = b"RJSCN001".to_vec();
         for v in [3u32, 1, 1, 1] {
             b.extend(v.to_le_bytes());

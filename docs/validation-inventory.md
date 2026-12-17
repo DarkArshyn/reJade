@@ -12,7 +12,7 @@ Historical pass counts are recorded in the [migration log](observations/2026-12-
 Windows runs passed 222 Python tests and 94 Rust tests with 34 ignored.
 The Windows file-lock test and Unix dangling-link test are mutually
 exclusive. The latter was not run. Four valid isolated viewer smoke
-sessions presented 320 frames with zero reported validation errors.
+sessions reported a combined software count of 320 frames with zero reported validation errors.
 Invalid selected current and legacy files failed startup as expected.
 Smoke suppresses saves. Disk replacement and preference round trips
 are tested separately. Both UI stages were rebuilt with explicit assets
@@ -91,8 +91,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 135 Rust tests compiled across 24 files in the Windows inventory,
-  with 99 default tests and 36 ignored tests requiring private fixtures.
+* Keep 136 Rust tests compiled across 24 files in the Windows inventory,
+  with 100 default tests and 36 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -104,7 +104,7 @@ stress runs, integrations and binary comparisons separately.
 |---|---:|---:|
 | apps/jade-viewer/src/direction_input.rs | 1 | 0 |
 | apps/jade-viewer/src/main.rs | 9 | 0 |
-| crates/jade-assets/src/actor.rs | 21 | 8 |
+| crates/jade-assets/src/actor.rs | 22 | 8 |
 | crates/jade-assets/src/actor/sheath.rs | 1 | 0 |
 | crates/jade-assets/src/actor/step.rs | 8 | 3 |
 | crates/jade-assets/src/actor/step/blend.rs | 7 | 6 |
@@ -131,7 +131,7 @@ The viewer's main.rs contains ten test attributes. Windows compiles the
 locked-profile case and Unix compiles the dangling-profile case, so each
 host runs nine tests from that file.
 
-The [December 15 movement replay](observations/2026-12-15-camera-relative-movement.md)
+The [2026-12-15 movement replay](observations/2026-12-15-camera-relative-movement.md)
 includes three new public tests in `actor::step::tests`:
 
 * `camera_axes_and_diagonals` checks rotated and non-orthogonal axes.
@@ -149,6 +149,11 @@ passed 99 default and 36 individually selected private tests on Windows.
 The synthetic case `actor::tests::fractional_sheath_queries_preserve_whole_steps`
 runs by default. The two new Package cases below reuse Blend. Native
 Manjaro and macOS validation is deferred for this addition.
+
+The [CPU preparation candidate](observations/2026-12-16-actor-preparation.md)
+adds `actor::tests::actor_preparation_requests_only_the_required_view_inputs`.
+Windows passed 100 default and 36 private tests. Differential probes and
+repeated targeted runs are outside those totals.
 
 ## Explicit Python integration scripts
 

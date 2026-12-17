@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Developer guide](../README-dev.md) · [Research observations](../docs/observations/)
 
-**Documentation snapshot: 2026-12-15**
+**Documentation snapshot: 2026-12-17**
 
 The `engine/` directory contains the experimental native Rust/Vulkan
 implementation of reJade, using `ash` and prepared diagnostic packages.
@@ -44,7 +44,7 @@ been validated on Linux x86_64 and macOS ARM64.
 | Linux | x86_64 | Manjaro Linux<br>AMD Radeon RX 9070 XT, Mesa RADV, Wayland | Experimental runtime validation |
 | macOS | ARM64 | Apple M3 Pro, KosmicKrisp, Vulkan SDK 1.4.363.1 | Experimental native runtime validation |
 
-The corrected candidate passed native builds, public Rust tests,
+The 2026-12-15 movement candidate passed native builds, public Rust tests,
 individually selected private Rust tests and graphics integrations on all three desktop platforms.
 See [Testing and validation](#testing-and-validation) for the current results
 and [the consolidated report](../docs/observations/2026-12-13-cross-platform-consolidation.md) for recorded environments and driver evidence.
@@ -170,7 +170,7 @@ The recorded macOS development and validation environments used:
 - Xcode development tools.
 - [LunarG Vulkan SDK 1.4.363.1](https://sdk.lunarg.com/sdk/download/1.4.363.1/mac/vulkansdk-macos-1.4.363.1.zip) with the KosmicKrisp Vulkan driver for earlier runtime validation.
 
-Both the historical runtime campaign and the corrected December 14 candidate confirmed actual loading of KosmicKrisp 26.2.99 on Apple M3 Pro. See [the recorded evidence](../docs/observations/2026-12-13-cross-platform-consolidation.md#native-results-on-2026-12-14).
+Both the historical runtime campaign and the candidate qualified on 2026-12-14 confirmed actual loading of KosmicKrisp 26.2.99 on Apple M3 Pro. See [the recorded evidence](../docs/observations/2026-12-13-cross-platform-consolidation.md#native-results-on-2026-12-14).
 
 These versions describe recorded validation environments rather than mandatory exact dependency versions.
 
@@ -217,7 +217,7 @@ command fails. Python is not a dependency of the native viewer itself.
 reJade targets KosmicKrisp exclusively on Apple Silicon. `VULKAN_SDK` identifies the installation,
 `DYLD_LIBRARY_PATH` exposes its loader and libraries to the viewer and `VK_DRIVER_FILES` selects the SDK driver manifest.
 Enumeration alone did not catch the initial viewer load failure.
-Run the viewer with `VK_LOADER_DEBUG=all` and inspect the driver library, adapter, presentation count and validation messages.
+Run the viewer with `VK_LOADER_DEBUG=all` and inspect the driver library, adapter, software frame counter and validation messages.
 Keep any path warnings in the report.
 
 Verify the development tools:
@@ -289,6 +289,11 @@ cargo run -p jade-viewer -- --validation --smoke
 ```
 
 The smoke workflow exercises a bounded sequence of rendering and resize operations.
+Each render attempt can update CPU state before image acquisition.
+The viewer increments its `Presented frames` counter when `Presenter::draw`
+returns `Ok(true)`. An out-of-date acquisition returns `Ok(false)`, while an
+out-of-date presentation can still return `Ok(true)` and mark the swapchain
+for recreation. The counter cannot certify physically displayed frames.
 
 When native scene/menu packages are provided, the test can also exercise the corresponding viewer paths.
 
@@ -432,12 +437,28 @@ The Rust workspace has four crates. Their current boundaries are pragmatic proto
 
 | Crate | Responsibility |
 | --- | --- |
-| `jade-assets` | Package loading/validation, CPU-side movement command projection, actor/effect evaluation, mutable diagnostic state and native UI logic |
+| `jade-assets` | Package loading and validation, CPU-side movement command projection, CPU actor render-data preparation, actor and effect evaluation, mutable diagnostic state and native UI logic |
 | `jade-render` | Backend-independent adapter/probe diagnostics; not yet a general rendering contract |
-| `jade-render-vulkan` | Vulkan resources, pipelines and presentation; also schedules selected actor/effect updates in the current prototype |
+| `jade-render-vulkan` | GPU resources, pipelines, transfers, synchronization and presentation. Temporarily owns `Scene` and orchestrates selected CPU updates |
 | `jade-viewer` | Window/event handling, input, native menu, diagnostics and viewer state |
 
 The proposed separation of resource definitions, live instances, simulation and GPU data is documented in the [future data model](../docs/decisions/0002-runtime-direction.md#proposed-internal-data-model). No new crate layout or native archive loader is implemented by that proposal. Preserve the prepared-package path during incremental migration.
+
+### CPU runtime boundaries
+
+In `jade-assets`, [`Actor::advance_step_camera`](../docs/observations/2026-12-15-camera-relative-movement.md)
+projects movement commands for the Prince preview.
+[`Scene::prepare_actor`](../docs/observations/2026-12-16-actor-preparation.md)
+returns a `PreparedActor` containing vertices and reflection UVs without
+requiring Vulkan or a window. The two passes retain separate pose requests
+because [evaluation can update actor history](../docs/observations/2026-12-15-actor-evaluation.md).
+
+These are incremental boundaries, not a standalone CPU runtime.
+
+`Presenter` still owns `Scene`, supplies view inputs on demand and
+orchestrates selected CPU updates, including effect progression.
+
+A standalone CPU session remains future work.
 
 ### Design principles
 
@@ -734,7 +755,35 @@ Package versioning, binary layout details and exact sidecar requirements are doc
 
 ### Latest engine validation
 
-The corrected source candidate passed the Windows campaign on December 13
+#### Latest cross-platform engine qualification
+
+The [2026-12-15 movement replay](../docs/observations/2026-12-15-camera-relative-movement.md)
+covered Windows x86_64, Manjaro x86_64 and macOS ARM64. Each host passed
+98 public Rust tests (77 in jade-assets, 11 in jade-render-vulkan and 10
+in jade-viewer) and 34 individually selected private tests, **132 per host**.
+All 234 before/after samples matched within each host. The viewer retained
+timing and presentation. Strict Clippy failed with 17 diagnostics.
+
+#### Subsequent Windows validation
+
+The [2026-12-15 actor evaluation tests](../docs/observations/2026-12-15-actor-evaluation.md)
+brought Windows to 99 public tests (78 in jade-assets) and 36 private tests.
+The two new private cases use the Blend scene through `REJADE_BLEND_SCENE`
+and run without a GPU.
+
+The [2026-12-16 CPU preparation candidate](../docs/observations/2026-12-16-actor-preparation.md)
+passed **136 Rust tests on Windows**. These comprise 100 public tests
+(79 in jade-assets, 11 in jade-render-vulkan and 10 in jade-viewer) and
+36 individually selected private tests. Strict Clippy still failed with
+the same 17 diagnostics. After integration, the seven files matched the
+validated candidate before this documentation review. Formatting and the
+new synthetic test passed in the main checkout. Native Manjaro and macOS
+validation for these subsequent changes is deferred.
+
+<details>
+<summary>Earlier engine qualification on 2026-12-13 and 2026-12-14</summary>
+
+The corrected source candidate passed the Windows campaign on 2026-12-13
 and native Manjaro and macOS replays on **2026-12-14**. These results refer
 to the corrected candidate, not the historical reference commit `05bb02f`.
 
@@ -754,24 +803,14 @@ unique test definitions.
 
 All three hosts reproduced the 37 Full runtime files byte for byte and
 passed the 12 graphics integrations. On Manjaro and macOS the independent
-smoke also reported 80 frames and zero Vulkan validation errors, with the
+smoke also reported a software count of 80 frames and zero Vulkan validation errors, with the
 actual RADV and KosmicKrisp libraries confirmed in the loader logs.
 
 See the [consolidated campaign](../docs/observations/2026-12-13-cross-platform-consolidation.md#native-results-on-2026-12-14)
 and the [validation inventory](../docs/validation-inventory.md) for exact
 counts, input requirements, hashes, warnings and execution scope.
 
-The [December 15 camera-relative movement replay](../docs/observations/2026-12-15-camera-relative-movement.md)
-raised the public count from 95 to 98 per host (77 in jade-assets, 11 in
-jade-render-vulkan and 10 in jade-viewer). All 34 private cases passed
-separately. The 234 before/after samples matched on each host. The viewer
-still controls timing and presentation. Strict Clippy retained 17 diagnostics.
-
-The [actor evaluation characterization](../docs/observations/2026-12-15-actor-evaluation.md)
-adds one synthetic sheath test and two ignored Prince transition tests.
-The Windows workspace now has 99 default tests (78 in jade-assets) and
-36 private tests. Both new private cases use the Blend scene through
-`REJADE_BLEND_SCENE`. No live GPU is needed for these cases.
+</details>
 
 ### Validation methods
 
@@ -846,7 +885,11 @@ See [Rust issue #74840](https://github.com/rust-lang/rust/issues/74840) for the 
   cause remains unknown. The tested integrations nevertheless passed.
 - The macOS loader reports a difference between the local Khronos
   validation-layer path and the SDK path actually loaded. A historical
-  SHA-256 comparison matched the binaries; this was not repeated in 3F.
+  SHA-256 comparison matched the binaries. The comparison was not repeated
+  in the 2026-12-14 consolidation. During the [2026-12-15 replay](../docs/observations/2026-12-15-camera-relative-movement.md),
+  the owner again reported matching SHA-256 values for the two copies.
+  The warning persisted. The review did not independently hash those
+  libraries or change the installation.
 
 Keep warnings in validation reports; do not hide them or change driver
 or dependency versions solely to obtain a clean log.
