@@ -863,6 +863,11 @@ uses a synthetic default test and compares complete vertex and reflection
 outputs on Windows. Use identical camera inputs for geometry comparisons
 because fixed capture time alone does not freeze menu motion.
 
+For the [CPU session](docs/observations/2026-12-17-cpu-session.md),
+run `cargo test --locked -p jade-assets --lib session_prepares_actor`
+from `engine` without a window or GPU. The separate history test uses the
+Blend profile in the [private matrix](docs/validation-inventory.md#ignored-rust-matrix).
+
 <a name="latest-cross-platform-validation"></a>
 
 ### Latest full cross-platform qualification

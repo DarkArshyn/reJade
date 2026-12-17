@@ -23,7 +23,10 @@ struct App {
     smoke: bool,
     frames: u32,
     failed: bool,
-    scene: Option<jade_assets::Scene>,
+    session: jade_assets::session::Session,
+    view: Option<[f32; 13]>,
+    light: Option<jade_assets::actor::GeneratedLight>,
+    idle_start: Option<f64>,
     menu: Option<Menu>,
     native_menu: Option<NativeMenu>,
     native_state: Option<std::path::PathBuf>,
@@ -45,7 +48,7 @@ impl ApplicationHandler for App {
             let window = Arc::new(
                 event_loop.create_window(
                     winit::window::Window::default_attributes()
-                        .with_title(if self.scene.is_some() {
+                        .with_title(if self.session.scene().is_some() {
                             "reJade - decoded menu geometry"
                         } else {
                             "reJade - Vulkan textured panel"
@@ -53,7 +56,27 @@ impl ApplicationHandler for App {
                         .with_inner_size(PhysicalSize::new(800, 600)),
                 )?,
             );
-            Presenter::new(window, self.validation, self.scene.take())
+            let generated_light = match std::env::var("REJADE_GENERATED_LIGHT").as_deref() {
+                Err(std::env::VarError::NotPresent) | Ok("dynamic") => {
+                    jade_assets::actor::GeneratedLight::Dynamic
+                }
+                Ok("frozen") => jade_assets::actor::GeneratedLight::Frozen,
+                Ok("off") => jade_assets::actor::GeneratedLight::Disabled,
+                _ => {
+                    return Err(Box::<dyn std::error::Error>::from(
+                        "Invalid REJADE_GENERATED_LIGHT; expected dynamic, frozen or off",
+                    ))
+                }
+            };
+            if std::env::var_os("REJADE_GENERATED_LIGHT").is_some() {
+                println!("Generated light diagnostic: {generated_light:?}");
+            }
+            self.light = Some(generated_light);
+            self.idle_start = std::env::var("REJADE_PRINCE_IDLE_START")
+                .ok()
+                .and_then(|s| s.parse::<f64>().ok())
+                .filter(|s| s.is_finite() && (0. ..=86400.).contains(s));
+            Presenter::new(window, self.validation)
         })();
         match result {
             Ok(p) => {
@@ -163,7 +186,7 @@ impl ApplicationHandler for App {
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::KeyboardInput { ref event, .. }
                 if direction_input::DirectionInput::accepts(&event.logical_key)
-                    && p.has_prince_step()
+                    && self.session.has_prince_step()
                     && (self
                         .native_menu
                         .as_ref()
@@ -313,13 +336,19 @@ impl ApplicationHandler for App {
                     } else {
                         menu.tick(elapsed);
                     }
-                    if self.smoke && p.has_prince_step() && (60..65).contains(&self.frames) {
+                    if self.smoke
+                        && self.session.has_prince_step()
+                        && (60..65).contains(&self.frames)
+                    {
                         if let Some(time) = &mut menu.time {
                             *time = 9.;
                         }
                     }
-                    p.prince_camera_state(menu.time.is_some_and(|t| t >= 9.));
-                    p.menu_frame(menu.camera(), menu.vertex());
+                    self.session
+                        .prince_camera_state(menu.time.is_some_and(|t| t >= 9.), p.seconds());
+                    let camera = menu.camera();
+                    self.view = Some(camera);
+                    p.menu_frame(camera, menu.vertex());
                 }
 
                 if let Some(menu) = &mut self.native_menu {
@@ -390,7 +419,9 @@ impl ApplicationHandler for App {
                     // UI widgets edit the draft; only Back -> Yes changes this snapshot.
                     let applied = menu.applied_display();
                     p.set_gamma(Some(applied.gamma));
-                    p.set_filter(applied.filter);
+                    if self.session.set_filter(applied.filter) {
+                        p.resize();
+                    }
                     match p.set_vsync(applied.vsync) {
                         Ok(true) => {}
                         Ok(false) => {
@@ -427,13 +458,19 @@ impl ApplicationHandler for App {
                     let size = p.window.inner_size();
                     menu.pixel_scale = viewport(size.width, size.height)[2] / 800.;
                     menu.render();
-                    if self.smoke && p.has_prince_step() && (60..65).contains(&self.frames) {
+                    if self.smoke
+                        && self.session.has_prince_step()
+                        && (60..65).contains(&self.frames)
+                    {
                         if let Some(time) = &mut menu.time {
                             *time = 9.;
                         }
                     }
-                    p.prince_camera_state(menu.time.is_some_and(|t| t >= 9.));
-                    p.menu_frame(menu.camera(), None);
+                    self.session
+                        .prince_camera_state(menu.time.is_some_and(|t| t >= 9.), p.seconds());
+                    let camera = menu.camera();
+                    self.view = Some(camera);
+                    p.menu_frame(camera, None);
                     p.native_ui(&menu.vertices, &menu.opacities);
                 }
                 let step_enabled = self
@@ -445,7 +482,7 @@ impl ApplicationHandler for App {
                 if !step_enabled {
                     self.step_input.clear();
                 }
-                p.prince_step(
+                self.session.prince_step(
                     if self.smoke && (60..65).contains(&self.frames) {
                         // Run, reverse, then invert again during the continuation bridge.
                         // New turn14 bundles exercise the rapid branch without an input pause.
@@ -475,7 +512,21 @@ impl ApplicationHandler for App {
                         .or_else(|| self.menu.as_ref().map(|m| m.camera()))
                         .unwrap_or([0.; 13]),
                 );
-                match p.draw() {
+                let result = p.begin(self.session.scene()).and_then(|drawable| {
+                    let Some(drawable) = drawable else {
+                        return Ok(false);
+                    };
+                    let frame = self.session.prepare(jade_assets::session::Attempt {
+                        now: Instant::now(),
+                        seconds: p.seconds(),
+                        fixed: p.capture_seconds(),
+                        view: self.view,
+                        light: self.light.unwrap(),
+                        idle_start: self.idle_start,
+                    });
+                    p.draw(drawable, frame)
+                });
+                match result {
                     Ok(true) => self.frames += 1,
                     Ok(false) => {}
                     Err(e) => {
@@ -840,7 +891,7 @@ fn main() -> std::process::ExitCode {
         };
     }
     let mut app = App {
-        scene,
+        session: jade_assets::session::Session::new(scene),
         menu,
         native_menu,
         native_state,

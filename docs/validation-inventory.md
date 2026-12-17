@@ -91,8 +91,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 136 Rust tests compiled across 24 files in the Windows inventory,
-  with 100 default tests and 36 ignored tests requiring private fixtures.
+* Keep 138 Rust tests compiled across 24 files in the Windows inventory,
+  with 101 default tests and 37 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -104,7 +104,7 @@ stress runs, integrations and binary comparisons separately.
 |---|---:|---:|
 | apps/jade-viewer/src/direction_input.rs | 1 | 0 |
 | apps/jade-viewer/src/main.rs | 9 | 0 |
-| crates/jade-assets/src/actor.rs | 22 | 8 |
+| crates/jade-assets/src/actor.rs | 24 | 9 |
 | crates/jade-assets/src/actor/sheath.rs | 1 | 0 |
 | crates/jade-assets/src/actor/step.rs | 8 | 3 |
 | crates/jade-assets/src/actor/step/blend.rs | 7 | 6 |
@@ -154,6 +154,12 @@ The [CPU preparation candidate](observations/2026-12-16-actor-preparation.md)
 adds `actor::tests::actor_preparation_requests_only_the_required_view_inputs`.
 Windows passed 100 default and 36 private tests. Differential probes and
 repeated targeted runs are outside those totals.
+
+The [CPU session](observations/2026-12-17-cpu-session.md) adds
+`actor::tests::session_prepares_actor_and_advances_effects_once_per_attempt`
+and the private `actor::tests::session_preserves_history_between_commands`.
+Windows passed 101 default and 37 private tests on 2026-12-17.
+Native Manjaro and macOS replays are pending.
 
 ## Explicit Python integration scripts
 
@@ -268,6 +274,7 @@ actor with matching sheath. Keep references outside runtime packages.
 | `actor::tests::source_idle_native_rotations_and_sheath` | `REJADE_ACTOR_FIXTURE` | idle + sheath + idleposes | Mixed |
 | `actor::tests::initial_blend_uses_last_evaluated_pose` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::tests::converged_movement_retains_pose_history_across_reset` | `REJADE_BLEND_SCENE` | Blend | Package |
+| `actor::tests::session_preserves_history_between_commands` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::tests::source_grounded_balcony_upload` | `REJADE_BALCONY_SCENE` | Base | Package |
 | `actor::tests::source_cached_sheath_matches_replay` | `REJADE_ACTOR_FIXTURE` | Actor + sheath | Package |
 | `actor::tests::source_lighting_parity` | `REJADE_ACTOR_FIXTURE` | sheath + actorlight + lightingposes | Python |

@@ -255,7 +255,7 @@ cargo build --workspace --locked
 ```
 
 The workspace build needs `glslc`. The default tests do not require a live
-GPU session. The 36 ignored Rust cases require individually qualified
+GPU session. The 37 ignored Rust cases require individually qualified
 private fixtures; use the [validation inventory](../docs/validation-inventory.md#ignored-rust-matrix),
 not a blanket ignored-test run.
 
@@ -437,10 +437,10 @@ The Rust workspace has four crates. Their current boundaries are pragmatic proto
 
 | Crate | Responsibility |
 | --- | --- |
-| `jade-assets` | Package loading and validation, CPU-side movement command projection, CPU actor render-data preparation, actor and effect evaluation, mutable diagnostic state and native UI logic |
+| `jade-assets` | Package loading and validation, CPU session and scene ownership, camera-relative movement, actor preparation and effect progression, mutable diagnostic state and native UI logic |
 | `jade-render` | Backend-independent adapter/probe diagnostics; not yet a general rendering contract |
-| `jade-render-vulkan` | GPU resources, pipelines, transfers, synchronization and presentation. Temporarily owns `Scene` and orchestrates selected CPU updates |
-| `jade-viewer` | Window/event handling, input, native menu, diagnostics and viewer state |
+| `jade-render-vulkan` | Prepared frame consumption, GPU resources, pipelines, transfers, synchronization, swapchain recreation and presentation |
+| `jade-viewer` | Window/event handling, input, session lifetime, native menu, diagnostics and viewer state |
 
 The proposed separation of resource definitions, live instances, simulation and GPU data is documented in the [future data model](../docs/decisions/0002-runtime-direction.md#proposed-internal-data-model). No new crate layout or native archive loader is implemented by that proposal. Preserve the prepared-package path during incremental migration.
 
@@ -453,12 +453,11 @@ returns a `PreparedActor` containing vertices and reflection UVs without
 requiring Vulkan or a window. The two passes retain separate pose requests
 because [evaluation can update actor history](../docs/observations/2026-12-15-actor-evaluation.md).
 
-These are incremental boundaries, not a standalone CPU runtime.
-
-`Presenter` still owns `Scene`, supplies view inputs on demand and
-orchestrates selected CPU updates, including effect progression.
-
-A standalone CPU session remains future work.
+The [CPU session](../docs/observations/2026-12-17-cpu-session.md) owns
+the optional scene. It accepts commands and explicit time and view inputs
+and prepares actor and effect data without a window or Vulkan.
+The viewer calls it after drawable checks and before image acquisition.
+The presenter still samples material time and manages GPU resources.
 
 ### Design principles
 
@@ -779,6 +778,10 @@ the same 17 diagnostics. After integration, the seven files matched the
 validated candidate before this documentation review. Formatting and the
 new synthetic test passed in the main checkout. Native Manjaro and macOS
 validation for these subsequent changes is deferred.
+
+The [2026-12-17 CPU session](../docs/observations/2026-12-17-cpu-session.md)
+passed 101 default and 37 private tests on Windows. The 17 strict Clippy
+diagnostics remain. Native Linux and macOS results are pending.
 
 <details>
 <summary>Earlier engine qualification on 2026-12-13 and 2026-12-14</summary>

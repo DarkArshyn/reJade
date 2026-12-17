@@ -39,6 +39,11 @@ unsafe extern "system" fn debug(
     vk::FALSE
 }
 
+/// A nonzero drawable after any required swapchain recreation.
+pub struct Drawable {
+    started: std::time::Instant,
+    rebuilt: bool,
+}
 pub struct Presenter {
     // The window and loader outlive every Vulkan child, including on init failure.
     pub window: Arc<Window>,
@@ -61,13 +66,9 @@ pub struct Presenter {
     command: vk::CommandBuffer,
     dirty: bool,
     panel: Option<Panel>,
-    scene: Option<Scene>,
     fixed_seconds: Option<f32>,
-    generated_light: jade_assets::actor::GeneratedLight,
     material_clock: std::time::Instant,
-    palm_frame: Option<std::time::Instant>,
     menu_frame: Option<([f32; 20], Option<u32>)>,
-    idle_capture_start: Option<f64>,
     gamma: Option<u8>,
     native_ui: Vec<f32>,
     native_opacities: Vec<f32>,
@@ -80,11 +81,7 @@ pub struct Presenter {
 }
 
 impl Presenter {
-    pub fn new(
-        window: Arc<Window>,
-        validation: bool,
-        scene: Option<Scene>,
-    ) -> Result<Self, Box<dyn std::error::Error>> {
+    pub fn new(window: Arc<Window>, validation: bool) -> Result<Self, Box<dyn std::error::Error>> {
         let timing = frame_timing::Timing::new()?;
         let fixed_seconds = std::env::var("REJADE_CAPTURE_SECONDS")
             .ok()
@@ -92,21 +89,6 @@ impl Presenter {
             .transpose()?;
         if fixed_seconds.is_some_and(|t| !t.is_finite() || !(0.0..=86400.0).contains(&t)) {
             return Err("Invalid REJADE_CAPTURE_SECONDS".into());
-        }
-        let generated_light = match std::env::var("REJADE_GENERATED_LIGHT").as_deref() {
-            Err(std::env::VarError::NotPresent) | Ok("dynamic") => {
-                jade_assets::actor::GeneratedLight::Dynamic
-            }
-            Ok("frozen") => jade_assets::actor::GeneratedLight::Frozen,
-            Ok("off") => jade_assets::actor::GeneratedLight::Disabled,
-            _ => {
-                return Err(
-                    "Invalid REJADE_GENERATED_LIGHT; expected dynamic, frozen or off".into(),
-                )
-            }
-        };
-        if std::env::var_os("REJADE_GENERATED_LIGHT").is_some() {
-            println!("Generated light diagnostic: {generated_light:?}");
         }
         // SAFETY: retained Arc keeps native handles alive. Each created handle is
         // immediately owned by Presenter and released in reverse dependency order.
@@ -139,9 +121,9 @@ impl Presenter {
             )?;
             let mut this = Self {
                 fixed_seconds,
-                generated_light,
+
                 material_clock: std::time::Instant::now(),
-                palm_frame: None,
+
                 debug_loader: ash::ext::debug_utils::Instance::new(&entry, &instance),
                 surface_loader: ash::khr::surface::Instance::new(&entry, &instance),
                 window,
@@ -162,12 +144,7 @@ impl Presenter {
                 command: vk::CommandBuffer::null(),
                 dirty: true,
                 panel: None,
-                scene,
                 menu_frame: None,
-                idle_capture_start: std::env::var("REJADE_PRINCE_IDLE_START")
-                    .ok()
-                    .and_then(|s| s.parse::<f64>().ok())
-                    .filter(|s| s.is_finite() && (0. ..=86400.).contains(s)),
                 gamma: None,
                 native_ui: Vec::new(),
                 native_opacities: Vec::new(),
@@ -300,14 +277,6 @@ impl Presenter {
         self.native_ui.clear();
         self.native_ui.extend_from_slice(vertices);
     }
-    pub fn set_filter(&mut self, filter: jade_assets::TextureFilter) {
-        if let Some(scene) = &mut self.scene {
-            if scene.filter != filter {
-                scene.filter = filter;
-                self.dirty = true;
-            }
-        }
-    }
     pub fn set_vsync(&mut self, enabled: bool) -> Result<bool, vk::Result> {
         let enabled = self.timing.vsync.unwrap_or(enabled);
         if !enabled {
@@ -328,25 +297,10 @@ impl Presenter {
     pub fn set_gamma(&mut self, value: Option<u8>) {
         self.gamma = value;
     }
-    pub fn has_prince_step(&self) -> bool {
-        self.scene
-            .as_ref()
-            .and_then(|s| s.actor.as_ref())
-            .is_some_and(|a| a.has_step())
-    }
-    pub fn prince_step(&self, direction: [f32; 2], enabled: bool, dt: f64, camera: [f32; 13]) {
-        if let Some(actor) = self.scene.as_ref().and_then(|s| s.actor.as_ref()) {
-            actor.advance_step_camera(direction, enabled, dt, camera);
-        }
-    }
-    pub fn prince_camera_state(&self, completed: bool) {
-        if let Some(actor) = self.scene.as_ref().and_then(|s| s.actor.as_ref()) {
-            let seconds = self
-                .fixed_seconds
-                .map(f64::from)
-                .unwrap_or_else(|| self.material_clock.elapsed().as_secs_f64());
-            actor.set_idle_active(completed, seconds);
-        }
+    pub fn seconds(&self) -> f64 {
+        self.fixed_seconds
+            .map(f64::from)
+            .unwrap_or_else(|| self.material_clock.elapsed().as_secs_f64())
     }
     pub fn menu_frame(&mut self, camera: [f32; 13], vertex: Option<u32>) {
         let mut constants = [0.; 20];
@@ -362,7 +316,7 @@ impl Presenter {
     pub fn resize(&mut self) {
         self.dirty = true;
     }
-    unsafe fn recreate(&mut self) -> Result<(), vk::Result> {
+    unsafe fn recreate(&mut self, scene: Option<&Scene>) -> Result<(), vk::Result> {
         let d = self.device.as_ref().unwrap();
         d.device_wait_idle()?;
         self.panel.take();
@@ -386,10 +340,7 @@ impl Presenter {
         let formats = self
             .surface_loader
             .get_physical_device_surface_formats(self.physical, self.surface)?;
-        let srgb = self
-            .scene
-            .as_ref()
-            .is_none_or(|s| s.color_pipeline == jade_assets::ColorPipeline::Srgb);
+        let srgb = scene.is_none_or(|s| s.color_pipeline == jade_assets::ColorPipeline::Srgb);
         let format =
             select_color_format(&formats, srgb).ok_or(vk::Result::ERROR_FORMAT_NOT_SUPPORTED)?;
         println!(
@@ -471,120 +422,40 @@ impl Presenter {
             extent,
             self.command,
             self.queue,
-            self.scene.as_ref(),
+            scene,
         )?);
         self.dirty = false;
         Ok(())
     }
-    pub fn draw(&mut self) -> Result<bool, vk::Result> {
+
+    pub fn capture_seconds(&self) -> Option<f32> {
+        self.fixed_seconds
+    }
+    pub fn begin(&mut self, scene: Option<&Scene>) -> Result<Option<Drawable>, vk::Result> {
         let size = self.window.inner_size();
         if size.width == 0 || size.height == 0 {
-            return Ok(false);
+            return Ok(None);
         }
-        // SAFETY: one frame in flight. Fence protects command reuse; acquire waits
-        // at COLOR_ATTACHMENT_OUTPUT. Render-finished semaphores are allocated per swapchain image.
+        let started = std::time::Instant::now();
+        let rebuilt = self.dirty;
+        if rebuilt {
+            // SAFETY: recreation waits for device idle before replacing presentation resources.
+            unsafe {
+                self.recreate(scene)?;
+            }
+        }
+        Ok(Some(Drawable { started, rebuilt }))
+    }
+    pub fn draw(
+        &mut self,
+        drawable: Drawable,
+        frame: jade_assets::session::PreparedFrame<'_>,
+    ) -> Result<bool, vk::Result> {
+        let Drawable { started, rebuilt } = drawable;
+        let prepared = frame.actor;
+        // SAFETY: one frame in flight. The fence protects command reuse and
+        // render-finished semaphores are allocated per swapchain image.
         unsafe {
-            let started = std::time::Instant::now();
-            let rebuilt = self.dirty;
-            if self.dirty {
-                self.recreate()?;
-            }
-            // These owned CPU results do not access mapped GPU resources. Evaluate them
-            // while the previous submission/presentation may still be in flight.
-            let now = std::time::Instant::now();
-            let actor_seconds = self
-                .fixed_seconds
-                .map(f64::from)
-                .unwrap_or_else(|| self.material_clock.elapsed().as_secs_f64());
-            if let (Some(start), Some(actor)) = (
-                self.idle_capture_start,
-                self.scene.as_ref().and_then(|s| s.actor.as_ref()),
-            ) {
-                actor.set_idle_active(actor_seconds >= start, start);
-            }
-            let prepared = self
-                .scene
-                .as_ref()
-                .map(|scene| {
-                    scene.prepare_actor(
-                        actor_seconds,
-                        self.generated_light,
-                        || {
-                            self.menu_frame
-                                .map(|(camera, _)| [camera[0], camera[1], camera[2]])
-                                .unwrap_or_else(|| scene.camera[..3].try_into().unwrap())
-                        },
-                        || {
-                            self.menu_frame
-                                .map(|(c, _)| {
-                                    (c[4..7].try_into().unwrap(), c[8..11].try_into().unwrap())
-                                })
-                                .unwrap_or((
-                                    scene.camera[3..6].try_into().unwrap(),
-                                    scene.camera[6..9].try_into().unwrap(),
-                                ))
-                        },
-                    )
-                })
-                .unwrap_or_default();
-            let (palms, curtain, mut rain, mut splash, mut birds, mut pollen, mut fog, mut flight) =
-                self.scene.as_mut().map_or(
-                    (&mut [][..], &mut [][..], None, None, None, None, None, None),
-                    |s| {
-                        (
-                            s.palms.as_mut_slice(),
-                            s.curtains.as_mut_slice(),
-                            s.rain.as_mut(),
-                            s.splashes.as_mut(),
-                            s.birds.as_mut(),
-                            s.pollen.as_mut(),
-                            s.fog.as_mut(),
-                            s.flight.as_mut(),
-                        )
-                    },
-                );
-            let last = self.palm_frame.replace(now);
-            let step = match self.fixed_seconds {
-                Some(t) => last.is_none().then_some(t),
-                None => last.map(|at| (now - at).as_secs_f32().clamp(0.001, 0.1)),
-            };
-            if let Some(dt) = step {
-                for vertex in palms.iter_mut() {
-                    vertex.advance(dt);
-                }
-            }
-            if let Some(dt) = step {
-                for cloth in curtain.iter_mut() {
-                    cloth.advance(dt);
-                }
-            }
-            if let (Some(dt), Some(rain)) = (step, rain.as_deref_mut()) {
-                rain.advance(dt);
-            }
-            for (particles, live_clock) in [
-                (splash.as_deref_mut(), false),
-                (birds.as_deref_mut(), false),
-                (pollen.as_deref_mut(), self.fixed_seconds.is_none()),
-                (fog.as_deref_mut(), self.fixed_seconds.is_none()),
-            ]
-            .into_iter()
-            .filter_map(|(particles, live)| particles.map(|p| (p, live)))
-            {
-                if let Some((camera, _)) = self.menu_frame {
-                    particles.billboard = [
-                        camera[4..7].try_into().unwrap(),
-                        std::array::from_fn(|i| -camera[8 + i]),
-                    ];
-                }
-                if live_clock {
-                    particles.advance_frame(step.unwrap_or(0.));
-                } else {
-                    particles.advance(step.unwrap_or(0.));
-                }
-            }
-            if let (Some(dt), Some(flight)) = (step, flight.as_deref_mut()) {
-                flight.advance(dt);
-            }
             let simulated_at = std::time::Instant::now();
             let d = self.device.as_ref().unwrap();
             let loader = self.swap_loader.as_ref().unwrap();
@@ -643,16 +514,18 @@ impl Presenter {
                         .fixed_seconds
                         .map(f64::from)
                         .unwrap_or_else(|| self.material_clock.elapsed().as_secs_f64()),
-                    palms,
-                    curtain,
-                    rain: [
-                        rain.as_deref(),
-                        splash.as_deref(),
-                        birds.as_deref(),
-                        pollen.as_deref(),
-                        fog.as_deref(),
-                    ],
-                    flight: flight.as_deref(),
+                    palms: frame.scene.map_or(&[], |s| s.palms.as_slice()),
+                    curtain: frame.scene.map_or(&[], |s| s.curtains.as_slice()),
+                    rain: frame.scene.map_or([None; 5], |s| {
+                        [
+                            s.rain.as_ref(),
+                            s.splashes.as_ref(),
+                            s.birds.as_ref(),
+                            s.pollen.as_ref(),
+                            s.fog.as_ref(),
+                        ]
+                    }),
+                    flight: frame.scene.and_then(|s| s.flight.as_ref()),
                 },
             )?;
             if self.queries != vk::QueryPool::null() {

@@ -1026,6 +1026,104 @@ mod tests {
         data
     }
     #[test]
+    fn session_prepares_actor_and_advances_effects_once_per_attempt() {
+        use crate::session::{Attempt, Session};
+        use std::time::{Duration, Instant};
+        let now = Instant::now();
+        let run = |fixed| {
+            let mut scene = crate::Scene::decode(&crate::tests::fixture()).unwrap();
+            let mut actor = Actor::decode(&fixture(), 1).unwrap();
+            actor.load_lighting(&lighting_fixture(1)).unwrap();
+            scene.actor = Some(actor);
+            scene.reflection = Some(crate::reflection::Reflection {
+                first: 0,
+                count: 1,
+                layer: 0,
+                tint: [1.; 3],
+            });
+            let mut record = [0u8; 44];
+            record[16..20].copy_from_slice(&1f32.to_le_bytes());
+            record[20..24].copy_from_slice(&1f32.to_le_bytes());
+            scene.palms = crate::palms::decode(&record, &scene.vertices).unwrap();
+            let mut expected = crate::palms::decode(&record, &scene.vertices).unwrap();
+            let mut session = Session::new(Some(scene));
+            let mut view = [0.; 13];
+            view[3] = 1.;
+            view[7] = 1.;
+            let mut positions = Vec::new();
+            for (i, ms) in [0, 0, 20, 500].into_iter().enumerate() {
+                let dt = match fixed {
+                    Some(t) => (i == 0).then_some(t),
+                    None => [None, Some(0.001), Some(0.02), Some(0.1)][i],
+                };
+                if let Some(dt) = dt {
+                    expected[0].advance(dt);
+                }
+                let frame = session.prepare(Attempt {
+                    now: now + Duration::from_millis(ms),
+                    seconds: fixed.map(f64::from).unwrap_or(ms as f64 / 1000.),
+                    fixed,
+                    view: Some(view),
+                    idle_start: None,
+                    light: GeneratedLight::Dynamic,
+                });
+                assert_eq!(frame.actor.vertices.len(), 1);
+                assert_eq!(frame.actor.reflection_uvs, vec![(0, [0., 0.5])]);
+                let position = frame.scene.unwrap().palms[0].position();
+                assert_eq!(position, expected[0].position());
+                assert_eq!(position, session.scene().unwrap().palms[0].position());
+                positions.push(position);
+            }
+            positions
+        };
+        let live = run(None);
+        assert_ne!(live[0], live[2]);
+        assert_eq!(live, run(None));
+        let captured = run(Some(0.025));
+        assert_ne!(live[0], captured[0]);
+        assert!(captured.iter().all(|p| p == &captured[0]));
+    }
+
+    #[test]
+    #[ignore = "Requires REJADE_BLEND_SCENE with original movement assets"]
+    fn session_preserves_history_between_commands() {
+        use crate::session::{Attempt, Session};
+        let path = std::env::var("REJADE_BLEND_SCENE").unwrap();
+        let scene = crate::Scene::load(std::path::Path::new(&path)).unwrap();
+        let camera = scene.camera;
+        let mut session = Session::new(Some(scene));
+        assert!(session.has_prince_step());
+        let direct = blend_actor();
+        let epoch = std::time::Instant::now();
+        for (i, enabled) in [false, true, true, false, true].into_iter().enumerate() {
+            let direction = if i == 2 { [0., 1.] } else { [-1., 0.] };
+            let seconds = i as f64 / 60.;
+            session.prince_step(direction, enabled, 1. / 60., camera);
+            direct.advance_step_camera(direction, enabled, 1. / 60., camera);
+            let frame = session.prepare(Attempt {
+                now: epoch + std::time::Duration::from_secs_f64(seconds),
+                seconds,
+                fixed: None,
+                idle_start: None,
+                light: GeneratedLight::Dynamic,
+                view: None,
+            });
+            assert_eq!(
+                frame.actor.vertices,
+                direct.render_vertices_for_camera(
+                    seconds,
+                    camera[..3].try_into().unwrap(),
+                    GeneratedLight::Dynamic
+                )
+            );
+            assert_eq!(
+                saved_pose(frame.scene.unwrap().actor.as_ref().unwrap()),
+                saved_pose(&direct)
+            );
+        }
+    }
+
+    #[test]
     fn actor_preparation_requests_only_the_required_view_inputs() {
         let mut scene = crate::Scene::decode(&crate::tests::fixture()).unwrap();
         let empty = scene.prepare_actor(0., GeneratedLight::Dynamic, || panic!(), || panic!());
