@@ -30,6 +30,7 @@ pub enum ColorPipeline {
     LegacyUnorm,
 }
 pub mod actor;
+pub mod balcony;
 pub mod curtain_field;
 mod fixtures;
 pub mod flight;
@@ -169,14 +170,14 @@ impl Scene {
                         clips.push(data);
                     }
                     actor.load_locomotion([&clips[0], &clips[1], &clips[2]])?;
-                    eprintln!("Continuous source clips enabled: start/walk/stop/rest. Descriptor cadence; optional .blend adds bounded source transitions. General rate modulation and collisions remain unimplemented; optional .release enables the measured keyboard-release branch.");
+                    eprintln!("Continuous source clips enabled: start/walk/stop/rest. Descriptor cadence; optional .blend adds bounded source transitions. General rate modulation and automatic collision response remain unimplemented; optional .release enables the measured keyboard-release branch.");
                 }
                 match std::fs::File::open(path.with_extension("blend")) {
                     Ok(file) => {
                         let mut data = Vec::new();
                         file.take(33).read_to_end(&mut data)?;
                         actor.load_movement_blend(&data)?;
-                        eprintln!("Source transition words enabled; 125 Hz diagnostic blend clock. Turn selection and collision remain unverified.");
+                        eprintln!("Source transition words enabled; 125 Hz diagnostic blend clock. Turn selection remains unverified. Balcony queries do not apply corrections.");
                     }
                     Err(e) if e.kind() == io::ErrorKind::NotFound => {}
                     Err(e) => return Err(e),

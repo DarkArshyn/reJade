@@ -91,8 +91,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 138 Rust tests compiled across 24 files in the Windows inventory,
-  with 101 default tests and 37 ignored tests requiring private fixtures.
+* Keep 143 Rust tests compiled across 25 files in the Windows inventory,
+  with 105 default tests and 38 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -111,6 +111,7 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-assets/src/actor/step/release.rs | 2 | 2 |
 | crates/jade-assets/src/actor/step/turn.rs | 9 | 7 |
 | crates/jade-assets/src/actor/tsot_idle.rs | 2 | 0 |
+| crates/jade-assets/src/balcony.rs | 5 | 1 |
 | crates/jade-assets/src/curtain_field.rs | 1 | 0 |
 | crates/jade-assets/src/fixtures.rs | 5 | 2 |
 | crates/jade-assets/src/flight.rs | 4 | 2 |
@@ -160,6 +161,11 @@ The [CPU session](observations/2026-12-17-cpu-session.md) adds
 and the private `actor::tests::session_preserves_history_between_commands`.
 Windows passed 101 default and 37 private tests on 2026-12-17.
 Native Manjaro and macOS replays are pending.
+
+The [balcony contact diagnostic](observations/2026-12-17-balcony-contacts.md)
+adds four synthetic tests and one private comparison. On Windows,
+105 default and ten individually selected private tests passed.
+The remaining 28 private tests were not rerun.
 
 ## Explicit Python integration scripts
 
@@ -275,6 +281,7 @@ actor with matching sheath. Keep references outside runtime packages.
 | `actor::tests::initial_blend_uses_last_evaluated_pose` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::tests::converged_movement_retains_pose_history_across_reset` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::tests::session_preserves_history_between_commands` | `REJADE_BLEND_SCENE` | Blend | Package |
+| `balcony::tests::native_balcony_faces` | `REJADE_BLEND_SCENE`, `REJADE_BALCONY_CONTACTS`, `REJADE_CONTACT_BRANCHES`, `REJADE_CONTACT_ATTRIBUTION`, `REJADE_CONTACT_RECORDS` | Blend, decoded FF000CB9, exit branches (256 B), sphere attribution (160 B), corrected object records (128 B) | Mixed |
 | `actor::tests::source_grounded_balcony_upload` | `REJADE_BALCONY_SCENE` | Base | Package |
 | `actor::tests::source_cached_sheath_matches_replay` | `REJADE_ACTOR_FIXTURE` | Actor + sheath | Package |
 | `actor::tests::source_lighting_parity` | `REJADE_ACTOR_FIXTURE` | sheath + actorlight + lightingposes | Python |

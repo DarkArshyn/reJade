@@ -255,7 +255,7 @@ cargo build --workspace --locked
 ```
 
 The workspace build needs `glslc`. The default tests do not require a live
-GPU session. The 37 ignored Rust cases require individually qualified
+GPU session. The 38 ignored Rust cases require individually qualified
 private fixtures; use the [validation inventory](../docs/validation-inventory.md#ignored-rust-matrix),
 not a blanket ignored-test run.
 
@@ -317,10 +317,18 @@ or generated bundles.
 Neither PowerShell nor Python is required when launching an already
 prepared native bundle.
 
+For *The Sands of Time*, the [visual reference](../README-dev.md#launching-the-prepared-viewer)
+uses `--color-pipeline legacy-unorm` explicitly. The reconstructed native
+menu blur requires that mode, the menu blur setting and the trunk mipmap
+sidecar. Check the startup message for its status. To compare the same
+scene in sRGB, replace the option with `--color-pipeline srgb`. This also
+disables native menu blur, so the two images can differ in more than color.
+The viewer default remains sRGB. Both options require `--scene`.
+
 ### Scene-only preview
 
 ```shell
-cargo run -p jade-viewer -- --scene PATH_TO_SCENE --validation
+cargo run -p jade-viewer -- --scene PATH_TO_SCENE --color-pipeline legacy-unorm --validation
 ```
 
 This loads a prepared scene package without requiring the native menu interface.
@@ -366,6 +374,9 @@ Keep associated `.actor`, `.sheath`, `.actorlight`, `.actororigins`,
 Prepared balcony scenes also use `.placement`; initial height comes from
 the source collision triangle. This is not a continuous collision solver.
 
+The optional [balcony query](../docs/observations/2026-12-17-balcony-contacts.md)
+reports face intersections in the console. It does not block movement.
+
 For export procedures and source-motion evidence, see the
 [developer actor workflow](../README-dev.md#actor-diagnostics).
 
@@ -400,7 +411,7 @@ The viewer provides diagnostic and comparison options for the implemented render
 | `--scene PATH` | Load a prepared reJade scene |
 | `--menu PATH` | Load a prepared native menu |
 | `--color-pipeline srgb` | Use the explicit sRGB comparison path |
-| `--color-pipeline legacy-unorm` | Use the stored-value color comparison path |
+| `--color-pipeline legacy-unorm` | Use the stored-value path (TSoT visual reference) |
 | `--texture-filter nearest` | Nearest filtering for supported ordinary materials |
 | `--texture-filter linear` | Linear base-level filtering |
 | `--texture-filter trilinear` | Enable supported mipmap filtering |

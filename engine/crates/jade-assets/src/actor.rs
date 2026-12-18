@@ -503,6 +503,11 @@ impl Actor {
         self.placement = Some((offset, m));
         Ok(())
     }
+    /// Placement plus accumulated motion. Does not evaluate a pose.
+    pub(crate) fn placed_step_origin(&self) -> Option<[f32; 3]> {
+        self.placement?;
+        Some(self.placed(0, self.step.as_ref()?.offset.get()).1)
+    }
     fn placed(&self, index: usize, p: [f32; 3]) -> (usize, [f32; 3]) {
         if let Some((offset, m)) = self.placement {
             (

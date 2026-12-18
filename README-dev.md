@@ -609,6 +609,13 @@ $uiNativeOutput = Join-Path $exportRoot 'ui-native'
 
 ### Launching the prepared viewer
 
+For *The Sands of Time*, explicitly use `--color-pipeline legacy-unorm`
+for visual development, functional graphics checks, reference captures,
+native effects and comparisons with the original game. This follows the
+project owner's visual assessment. Complete colorimetric equivalence
+with the original renderer remains unproven. Use `--color-pipeline srgb`
+for diagnostic comparisons.
+
 Follow [Running the viewer](engine/README.md#running-the-viewer) for the
 canonical launch commands, supported packages and controls. Keep the scene
 sidecars beside the scene and copy the UI to a separate writable private
@@ -635,6 +642,14 @@ behavior, not a general-purpose character controller.
 Use the [engine actor diagnostic](engine/README.md#prince-actor-diagnostic)
 for launch commands and the [actor sidecar specifications](docs/formats/actor-diagnostic-sidecars.md)
 for package inputs. Keep each experiment in a fresh private directory.
+
+To inspect [balcony contacts](docs/observations/2026-12-17-balcony-contacts.md),
+set `REJADE_BALCONY_CONTACTS` to the decoded FF000CB9 `decoded.bin`
+before launching the Full menu diagnostic. Start New Game, wait for
+Camera02, then briefly hold Down. Watch the console for changes to the
+floor footprints, lower sphere hits and face 42. A long step can skip
+a face. The diagnostic reads the placed motion origin without changing
+the trajectory. Unset the variable to disable it.
 
 The prepared balcony scene uses `.placement` to apply the initial height
 from the original collision triangle while preserving checkpoint XY and

@@ -17,6 +17,8 @@ use winit::{
 
 #[derive(Default)]
 struct App {
+    balcony: Option<jade_assets::balcony::Balcony>,
+    footprint: Option<([bool; 3], [bool; 3], bool)>,
     step_input: direction_input::DirectionInput,
     presenter: Option<Presenter>,
     validation: bool,
@@ -512,6 +514,24 @@ impl ApplicationHandler for App {
                         .or_else(|| self.menu.as_ref().map(|m| m.camera()))
                         .unwrap_or([0.; 13]),
                 );
+                if let Some(sample) = self
+                    .balcony
+                    .as_ref()
+                    .and_then(|b| self.session.balcony_contacts(b))
+                {
+                    let hits = sample.floor_hits.each_ref().map(Option::is_some);
+                    let key = (sample.floor, hits, sample.face42.is_some());
+                    if self.footprint.replace(key) != Some(key) {
+                        println!(
+                            "Balcony root {:?}, floor 10/11/12 {:?} at z={}, floor hits {:?}, face 42 local hit {:?} (query only)",
+                            sample.root,
+                            sample.floor,
+                            sample.floor_z,
+                            hits,
+                            sample.face42.map(|hit| hit.point)
+                        );
+                    }
+                }
                 let result = p.begin(self.session.scene()).and_then(|drawable| {
                     let Some(drawable) = drawable else {
                         return Ok(false);
@@ -890,8 +910,31 @@ fn main() -> std::process::ExitCode {
             }
         };
     }
+    let session = jade_assets::session::Session::new(scene);
+    let balcony = if let Some(path) = std::env::var_os("REJADE_BALCONY_CONTACTS") {
+        match jade_assets::balcony::Balcony::load(std::path::Path::new(&path)) {
+            Ok(geometry)
+                if session
+                    .balcony_contacts(&geometry)
+                    .is_some_and(|s| s.floor[0] && s.root[2] == s.floor_z) =>
+            {
+                Some(geometry)
+            }
+            Ok(_) => {
+                eprintln!("Balcony queries require a movement actor grounded on face 10");
+                return std::process::ExitCode::FAILURE;
+            }
+            Err(e) => {
+                eprintln!("Balcony contacts: {e}");
+                return std::process::ExitCode::FAILURE;
+            }
+        }
+    } else {
+        None
+    };
     let mut app = App {
-        session: jade_assets::session::Session::new(scene),
+        balcony,
+        session,
         menu,
         native_menu,
         native_state,
