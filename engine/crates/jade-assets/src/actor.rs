@@ -508,6 +508,31 @@ impl Actor {
         self.placement?;
         Some(self.placed(0, self.step.as_ref()?.offset.get()).1)
     }
+    pub(crate) fn supports_balcony_retry(&self) -> bool {
+        // load_placement already checks row dot products. The XY transpose
+        // also requires a planar basis, including the local Z axis.
+        self.step
+            .as_ref()
+            .is_some_and(|step| step.rapid_turn.is_some())
+            && self
+                .placement
+                .is_some_and(|(_, m)| m[2] == [0., 0., 1., 0.] && m[0][2] == 0. && m[1][2] == 0.)
+    }
+
+    // Same rigid basis as advance_step_world. Keep the vertical track intact.
+    pub(crate) fn apply_balcony_xy(&self, delta: [f32; 2]) -> Option<[f32; 3]> {
+        let (_, m) = self.placement?;
+        let step = self.step.as_ref()?;
+        if !self.supports_balcony_retry() {
+            return None;
+        }
+        let mut offset = step.offset.get();
+        for i in 0..2 {
+            offset[i] += delta[0] * m[i][0] + delta[1] * m[i][1];
+        }
+        step.offset.set(offset);
+        self.placed_step_origin()
+    }
     fn placed(&self, index: usize, p: [f32; 3]) -> (usize, [f32; 3]) {
         if let Some((offset, m)) = self.placement {
             (

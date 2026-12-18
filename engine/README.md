@@ -376,6 +376,12 @@ the source collision triangle. This is not a continuous collision solver.
 
 The optional [balcony query](../docs/observations/2026-12-17-balcony-contacts.md)
 reports face intersections in the console. It does not block movement.
+The separate [side retry experiment](../docs/observations/2026-12-18-balcony-side-retry.md)
+changes accumulated XY after the camera-relative step, before presentation.
+It requires the Full movement profile including turn14, a planar placement,
+and a nonempty contact path. These structural checks cannot identify an
+arbitrary bundle. Use matching Full scene and UI inputs. It does not select
+floor support or implement continuous collision response.
 
 For export procedures and source-motion evidence, see the
 [developer actor workflow](../README-dev.md#actor-diagnostics).
@@ -409,6 +415,7 @@ The viewer provides diagnostic and comparison options for the implemented render
 | `--validation` | Request available Vulkan validation checks |
 | `--smoke` | Run bounded automated viewer checks |
 | `--scene PATH` | Load a prepared reJade scene |
+| `--balcony-side-retry` | Request the experimental TSoT face 42 branch with the Full native menu and `REJADE_BALCONY_CONTACTS` |
 | `--menu PATH` | Load a prepared native menu |
 | `--color-pipeline srgb` | Use the explicit sRGB comparison path |
 | `--color-pipeline legacy-unorm` | Use the stored-value path (TSoT visual reference) |

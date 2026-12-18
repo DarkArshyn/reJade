@@ -91,8 +91,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 143 Rust tests compiled across 25 files in the Windows inventory,
-  with 105 default tests and 38 ignored tests requiring private fixtures.
+* Keep 147 Rust tests compiled across 25 files in the Windows inventory,
+  with 107 default tests and 40 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -111,7 +111,7 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-assets/src/actor/step/release.rs | 2 | 2 |
 | crates/jade-assets/src/actor/step/turn.rs | 9 | 7 |
 | crates/jade-assets/src/actor/tsot_idle.rs | 2 | 0 |
-| crates/jade-assets/src/balcony.rs | 5 | 1 |
+| crates/jade-assets/src/balcony.rs | 9 | 3 |
 | crates/jade-assets/src/curtain_field.rs | 1 | 0 |
 | crates/jade-assets/src/fixtures.rs | 5 | 2 |
 | crates/jade-assets/src/flight.rs | 4 | 2 |
@@ -166,6 +166,13 @@ The [balcony contact diagnostic](observations/2026-12-17-balcony-contacts.md)
 adds four synthetic tests and one private comparison. On Windows,
 105 default and ten individually selected private tests passed.
 The remaining 28 private tests were not rerun.
+
+The [side retry experiment](observations/2026-12-18-balcony-side-retry.md)
+adds two public and two private tests. Windows passed 107 public tests
+and 12 distinct private tests, including two separate runs of the native
+retry test with different captures. The other 28 private tests were deferred. Before replaying the native
+retry test, verify all three streams against the same capture's SHA-256
+manifest. File sizes alone cannot establish provenance.
 
 ## Explicit Python integration scripts
 
@@ -242,7 +249,7 @@ Require one selected test. The names point to the source under
 reasons are missing private inputs, not GPU requirements. No live game
 or GPU is needed to compare archived bytes.
 
-* **Package** — 16 private tests with no external comparison files.
+* **Package** — 18 private tests with no external comparison files.
   [Profiles, results and exact replay commands](observations/2026-12-12-prepared-package-tests.md) cover the original 14.
   On Windows the complete RJ menu passed 11. The three “only” rows
   require earlier motion profiles. All 14 passed with the listed inputs.
@@ -281,6 +288,8 @@ actor with matching sheath. Keep references outside runtime packages.
 | `actor::tests::initial_blend_uses_last_evaluated_pose` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::tests::converged_movement_retains_pose_history_across_reset` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::tests::session_preserves_history_between_commands` | `REJADE_BLEND_SCENE` | Blend | Package |
+| `balcony::tests::native_retry_positions` | `REJADE_BALCONY_CONTACTS`, `REJADE_CONTACT_RECORDS`, `REJADE_CONTACT_STAGES`, `REJADE_CONTACT_PRIMITIVES` | Decoded FF000CB9 plus matching records, stages and primitive streams from either sphere attribution or exit conditions | Mixed |
+| `balcony::tests::side_retry_changes_motion_until_reset` | `REJADE_BALCONY_CONTACTS`, `REJADE_FULL_SCENE`, `REJADE_FULL_UI` | Decoded FF000CB9, Full scene and matching native UI | Package |
 | `balcony::tests::native_balcony_faces` | `REJADE_BLEND_SCENE`, `REJADE_BALCONY_CONTACTS`, `REJADE_CONTACT_BRANCHES`, `REJADE_CONTACT_ATTRIBUTION`, `REJADE_CONTACT_RECORDS` | Blend, decoded FF000CB9, exit branches (256 B), sphere attribution (160 B), corrected object records (128 B) | Mixed |
 | `actor::tests::source_grounded_balcony_upload` | `REJADE_BALCONY_SCENE` | Base | Package |
 | `actor::tests::source_cached_sheath_matches_replay` | `REJADE_ACTOR_FIXTURE` | Actor + sheath | Package |

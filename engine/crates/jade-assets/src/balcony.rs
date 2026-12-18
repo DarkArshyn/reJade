@@ -193,8 +193,7 @@ impl Balcony {
     pub fn sample(&self, root: Vec3) -> Sample {
         let local = sub(root, self.translation);
         let floor = self.floor.map(|tri| inside(tri, local));
-        let mut center = local;
-        center[2] = (root[2] + 0.5) - self.translation[2];
+        let center = self.center(root);
         Sample {
             root,
             floor,
@@ -246,7 +245,93 @@ fn word(data: &[u8], i: usize) -> u32 {
     u32::from_le_bytes(data[i..i + 4].try_into().unwrap())
 }
 
+/// One explicit lower-sphere retry, with the original horizontal adjustment.
+/// The caller supplies the retry context. This does not schedule retries.
+#[derive(Debug)]
+pub struct SideRetry {
+    pub proposed: Vec3,
+    pub correction: Vec3,
+    pub direct: Vec3,
+    pub adjusted: Vec3,
+}
+
+impl Balcony {
+    fn center(&self, root: Vec3) -> Vec3 {
+        let mut c = sub(root, self.translation);
+        c[2] = (root[2] + 0.5) - self.translation[2];
+        c
+    }
+
+    // Only the observed masked duplicate followed by one ordinary interior.
+    /// Replay a captured face 42 pair after preprocessing. Previous center
+    /// is obstacle-local and the proposed actor root is in world space.
+    pub fn retry_pair(&self, previous: Vec3, proposed: Vec3, flags: [u32; 2]) -> Option<SideRetry> {
+        if flags != [0x10a1, 0xa1] {
+            return None;
+        }
+        self.side_retry(previous, proposed)
+    }
+    fn side_retry(&self, previous: Vec3, proposed: Vec3) -> Option<SideRetry> {
+        let hit = self.lower_face(self.center(proposed), 42)?;
+        // 006B1C60 clears bit 0x04 before the retry. Property is zero in this bundle.
+        let correction = hit.response(previous, 0, 0x2cc4)?;
+        if correction == [0.; 3] {
+            return None;
+        }
+        let direct = std::array::from_fn(|i| proposed[i] + correction[i]);
+        // The third set of primitive tests emitted no further side contact.
+        if self.lower_face(self.center(direct), 42).is_some() {
+            return None;
+        }
+        let mut adjusted = direct;
+        for (x, n) in adjusted[..2].iter_mut().zip(self.normal) {
+            *x += n * (-0.005);
+        }
+        Some(SideRetry {
+            proposed,
+            correction,
+            direct,
+            adjusted,
+        })
+    }
+}
+
 impl Session {
+    /// Structural check for the Full movement profile, not asset identity.
+    pub fn supports_balcony_retry(&self) -> bool {
+        self.scene()
+            .and_then(|s| s.actor.as_ref())
+            .is_some_and(|actor| actor.supports_balcony_retry())
+    }
+
+    /// Explicit experiment on the prepared balcony. Request the measured retry
+    /// context for a moving sample on face 10. No native dispatch is inferred.
+    pub fn prince_step_side_retry(
+        &self,
+        geometry: &Balcony,
+        direction: [f32; 2],
+        enabled: bool,
+        dt: f64,
+        camera: [f32; 13],
+    ) -> Option<(SideRetry, Vec3)> {
+        let previous = self.balcony_contacts(geometry);
+        self.prince_step(direction, enabled, dt, camera);
+        let previous = previous?;
+        let proposed = self.balcony_contacts(geometry)?;
+        if !enabled
+            || !previous.floor[0]
+            || !proposed.floor[0]
+            || previous.root[..2] == proposed.root[..2]
+            || proposed.root[2] != proposed.floor_z
+        {
+            return None;
+        }
+        let retry = geometry.side_retry(geometry.center(previous.root), proposed.root)?;
+        let delta = std::array::from_fn(|i| retry.adjusted[i] - proposed.root[i]);
+        let written = self.scene()?.actor.as_ref()?.apply_balcony_xy(delta)?;
+        Some((retry, written))
+    }
+
     pub fn balcony_contacts(&self, geometry: &Balcony) -> Option<Sample> {
         let root = self.scene()?.actor.as_ref()?.placed_step_origin()?;
         Some(geometry.sample(root))
@@ -256,6 +341,182 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn duplicate_then_direct_is_one_write_before_adjustment() {
+        let g = geometry();
+        let root = [2.25, 3.5, 4.];
+        let r = g.retry_pair([1.; 3], root, [0x10a1, 0xa1]).unwrap();
+        assert_eq!(r.direct, [2.50001, 3.5, 4.]);
+        assert_eq!(r.adjusted, [2.50001_f32 - 0.005, 3.5, 4.]);
+    }
+
+    #[test]
+    fn unsupported_pairs_and_back_side_do_not_write() {
+        let g = geometry();
+        for flags in [[0xa1, 0x10a1], [0x800010a1; 2], [0xa1; 2], [0x10a1; 2]] {
+            assert!(g.retry_pair([1.; 3], [2.25, 3.5, 4.], flags).is_none());
+        }
+        assert!(g
+            .retry_pair([-1.; 3], [2.25, 3.5, 4.], [0x10a1, 0xa1])
+            .is_none());
+        assert!(Session::default()
+            .prince_step_side_retry(&g, [0.; 2], true, 0.01, [0.; 13])
+            .is_none());
+    }
+
+    #[test]
+    #[ignore = "Requires private PC contact streams and decoded balcony"]
+    fn native_retry_positions() {
+        use std::{collections::BTreeMap, path::Path};
+        let load = |name| std::fs::read(std::env::var_os(name).unwrap()).unwrap();
+        let g = Balcony::load(Path::new(
+            &std::env::var_os("REJADE_BALCONY_CONTACTS").unwrap(),
+        ))
+        .unwrap();
+        let stages = load("REJADE_CONTACT_STAGES");
+        let records = load("REJADE_CONTACT_RECORDS");
+        let primitives = load("REJADE_CONTACT_PRIMITIVES");
+        assert_eq!(stages.len() % 512, 0);
+        assert_eq!(primitives.len() % 512, 0);
+        let vector = |r: &[u8], at: usize| -> Vec3 {
+            std::array::from_fn(|i| f32::from_bits(word(r, at + 4 * i)))
+        };
+        let mut frames = BTreeMap::<u32, Vec<_>>::new();
+        for r in records
+            .as_chunks::<128>()
+            .0
+            .iter()
+            .map(|r| &r[..])
+            .filter(|r| word(r, 4) == 20)
+        {
+            frames.entry(word(r, 0)).or_default().push(r);
+        }
+        let mut tests = BTreeMap::<u32, Vec<_>>::new();
+        for r in primitives
+            .as_chunks::<512>()
+            .0
+            .iter()
+            .map(|r| &r[..])
+            .filter(|r| word(r, 4) == 31 && vector(r, 272) == [0., 0., 0.5])
+        {
+            tests.entry(word(r, 0)).or_default().push(r);
+        }
+        let mut count = 0;
+        for r in stages
+            .as_chunks::<512>()
+            .0
+            .iter()
+            .map(|r| &r[..])
+            .filter(|r| word(r, 8) == 11)
+        {
+            let t = word(r, 0);
+            let Some(list) = frames.get(&t) else { continue };
+            let [floor, rejected, duplicate, other, masked, selected] = list.as_slice() else {
+                continue;
+            };
+            if word(selected, 84) != 42 {
+                continue;
+            }
+            assert_eq!(
+                [floor, rejected, duplicate, other, masked, selected]
+                    .map(|x| (word(x, 84), word(x, 80))),
+                [
+                    (10, 0x61),
+                    (42, 0x800010a1),
+                    (10, 0x1061),
+                    (42, 0x800010a1),
+                    (42, 0x10a1),
+                    (42, 0xa1)
+                ]
+            );
+            let p = &tests[&t];
+            assert_eq!(p.len(), 3);
+            let previous = vector(p[0], 88);
+            let ground = g
+                .lower_face(vector(p[0], 76), 10)
+                .unwrap()
+                .response(previous, 0, 0x2cc4)
+                .unwrap();
+            let start = vector(p[0], 404);
+            let mid = std::array::from_fn(|i| start[i] + ground[i]);
+            assert_eq!(mid.map(f32::to_bits), vector(p[1], 404).map(f32::to_bits));
+            let hit = g.lower_face(vector(p[0], 76), 42).unwrap();
+            assert!(hit.response(previous, 4, 0x2cc4).is_none());
+            let result = g
+                .retry_pair(
+                    vector(p[1], 88),
+                    mid,
+                    [word(masked, 80), word(selected, 80)],
+                )
+                .unwrap();
+            assert_eq!(
+                result.correction.map(f32::to_bits),
+                vector(selected, 52).map(f32::to_bits)
+            );
+            assert_eq!(
+                result.direct.map(f32::to_bits),
+                vector(p[2], 404).map(f32::to_bits)
+            );
+            assert_eq!(
+                &result.adjusted.map(f32::to_bits)[..2],
+                &vector(r, 96).map(f32::to_bits)[..2]
+            );
+            count += 1;
+        }
+        assert_eq!(
+            (records.len(), count),
+            match records.len() {
+                1137024 => (1137024, 166),
+                788480 => (788480, 382),
+                _ => panic!("Unknown capture"),
+            }
+        );
+    }
+
+    #[test]
+    #[ignore = "Requires the prepared Full menu and balcony"]
+    fn side_retry_changes_motion_until_reset() {
+        use std::path::PathBuf;
+        let path = |n| PathBuf::from(std::env::var_os(n).unwrap());
+        let load = || crate::Scene::load(&path("REJADE_FULL_SCENE")).unwrap();
+        let mut scene = load();
+        let mut menu =
+            crate::native_ui::NativeMenu::load(&path("REJADE_FULL_UI"), &mut scene).unwrap();
+        menu.time = Some(9.);
+        let camera = menu.camera();
+        let g = Balcony::load(&path("REJADE_BALCONY_CONTACTS")).unwrap();
+        let s = Session::new(Some(scene));
+        let baseline = Session::new(Some(load()));
+        let root = |session: &Session| session.balcony_contacts(&g).unwrap().root;
+        let first = root(&s);
+        let mut changed = false;
+        for _ in 0..28 {
+            let axis = [0., -1.];
+            baseline.prince_step(axis, true, 1. / 60., camera);
+            if let Some((retry, written)) =
+                s.prince_step_side_retry(&g, axis, true, 1. / 60., camera)
+            {
+                assert_eq!(written, root(&s));
+                assert_ne!(written, retry.proposed);
+                assert_eq!(written[2], retry.proposed[2]);
+                changed = true;
+            }
+            if !changed {
+                assert_eq!(root(&s), root(&baseline));
+            }
+        }
+        assert!(changed);
+        assert_ne!(root(&s), root(&baseline));
+        let stopped = root(&s);
+        assert!(s
+            .prince_step_side_retry(&g, [0.; 2], true, 0., camera)
+            .is_none());
+        assert_eq!(stopped, root(&s));
+        assert!(s
+            .prince_step_side_retry(&g, [0.; 2], false, 0., camera)
+            .is_none());
+        assert_eq!(first, root(&s));
+    }
     fn geometry() -> Balcony {
         let t = [[0., 0., 0.], [2., 0., 0.], [0., 2., 0.]];
         Balcony {

@@ -17,6 +17,8 @@ use winit::{
 
 #[derive(Default)]
 struct App {
+    side_retry: bool,
+    retry_written: bool,
     balcony: Option<jade_assets::balcony::Balcony>,
     footprint: Option<([bool; 3], [bool; 3], bool)>,
     step_input: direction_input::DirectionInput,
@@ -484,7 +486,7 @@ impl ApplicationHandler for App {
                 if !step_enabled {
                     self.step_input.clear();
                 }
-                self.session.prince_step(
+                let (axis, enabled, dt, camera) = (
                     if self.smoke && (60..65).contains(&self.frames) {
                         // Run, reverse, then invert again during the continuation bridge.
                         // New turn14 bundles exercise the rapid branch without an input pause.
@@ -514,6 +516,21 @@ impl ApplicationHandler for App {
                         .or_else(|| self.menu.as_ref().map(|m| m.camera()))
                         .unwrap_or([0.; 13]),
                 );
+                if let Some(b) = self.balcony.as_ref().filter(|_| self.side_retry) {
+                    if let Some((retry, root)) = self
+                        .session
+                        .prince_step_side_retry(b, axis, enabled, dt, camera)
+                    {
+                        if !self.retry_written {
+                            println!("Experimental face 42 {retry:?}, written root {root:?}");
+                        }
+                        self.retry_written = true;
+                    } else {
+                        self.retry_written = false;
+                    }
+                } else {
+                    self.session.prince_step(axis, enabled, dt, camera);
+                }
                 if let Some(sample) = self
                     .balcony
                     .as_ref()
@@ -523,12 +540,16 @@ impl ApplicationHandler for App {
                     let key = (sample.floor, hits, sample.face42.is_some());
                     if self.footprint.replace(key) != Some(key) {
                         println!(
-                            "Balcony root {:?}, floor 10/11/12 {:?} at z={}, floor hits {:?}, face 42 local hit {:?} (query only)",
+                            "Balcony root {:?}, floor 10/11/12 {:?} at z={}, floor hits {:?}, face 42 local hit {:?} ({})",
                             sample.root,
                             sample.floor,
                             sample.floor_z,
                             hits,
-                            sample.face42.map(|hit| hit.point)
+                            sample.face42.as_ref().map(|hit| hit.point),
+                            if !self.side_retry { "query only" }
+                            else if self.retry_written { "after write" }
+                            else if sample.face42.is_some() && sample.root[2] != sample.floor_z { "no write, height mismatch" }
+                            else { "retry mode, no write" }
                         );
                     }
                 }
@@ -885,14 +906,24 @@ fn main() -> std::process::ExitCode {
         None
     };
     if args.iter().any(|s| s == "--help" || s == "-h") {
-        println!("jade-viewer [--scene PATH] [--menu BUNDLE] [--texture-filter nearest|linear|trilinear] [--color-pipeline srgb|legacy-unorm] [--gamma 0..100 | --settings PATH] [--no-menu-blur] [--no-menu-additive] [--no-rain] [--no-splashes] [--no-birds] [--no-pollen] [--no-fog] [--no-flight] [--validation] [--smoke]\njade-viewer --probe [--validation]\nDefault: diagnostic panel. --scene: decoded research geometry with depth and fixed camera. Smoke resizes twice and exits after 80 frames.");
+        println!("jade-viewer [--scene PATH] [--menu BUNDLE] [--texture-filter nearest|linear|trilinear] [--color-pipeline srgb|legacy-unorm] [--gamma 0..100 | --settings PATH] [--no-menu-blur] [--no-menu-additive] [--no-rain] [--no-splashes] [--no-birds] [--no-pollen] [--no-fog] [--no-flight] [--validation] [--smoke] [--balcony-side-retry]\njade-viewer --probe [--validation]\nDefault: diagnostic panel. --scene: decoded research geometry with depth and fixed camera. Smoke resizes twice and exits after 80 frames.");
         return std::process::ExitCode::SUCCESS;
     }
-    if args
-        .iter()
-        .any(|s| !matches!(s.as_str(), "--probe" | "--validation" | "--smoke"))
-        || (args.iter().any(|s| s == "--probe")
-            && (args.iter().any(|s| s == "--smoke") || scene.is_some()))
+    let side_retry = args.iter().any(|a| a == "--balcony-side-retry");
+    if side_retry
+        && (native_menu.is_none()
+            || std::env::var_os("REJADE_BALCONY_CONTACTS").is_none_or(|p| p.is_empty()))
+    {
+        eprintln!("Side retry requires the prepared native menu and REJADE_BALCONY_CONTACTS");
+        return std::process::ExitCode::FAILURE;
+    }
+    if args.iter().any(|s| {
+        !matches!(
+            s.as_str(),
+            "--probe" | "--validation" | "--smoke" | "--balcony-side-retry"
+        )
+    }) || (args.iter().any(|s| s == "--probe")
+        && (args.iter().any(|s| s == "--smoke") || scene.is_some()))
     {
         eprintln!("Invalid arguments; use --help");
         return std::process::ExitCode::FAILURE;
@@ -932,7 +963,17 @@ fn main() -> std::process::ExitCode {
     } else {
         None
     };
+    if side_retry {
+        if !session.supports_balcony_retry() {
+            eprintln!(
+                "Side retry requires the Full movement profile with turn14 and planar placement"
+            );
+            return std::process::ExitCode::FAILURE;
+        }
+        println!("Side retry experiment enabled. Native scheduling is unavailable. The first write in each run reports the written root.");
+    }
     let mut app = App {
+        side_retry,
         balcony,
         session,
         menu,

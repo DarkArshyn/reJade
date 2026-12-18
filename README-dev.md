@@ -651,6 +651,14 @@ floor footprints, lower sphere hits and face 42. A long step can skip
 a face. The diagnostic reads the placed motion origin without changing
 the trajectory. Unset the variable to disable it.
 
+For a separate [face 42 retry experiment](docs/observations/2026-12-18-balcony-side-retry.md),
+keep the variable, use the Full native menu with `--color-pipeline legacy-unorm`
+and add `--balcony-side-retry`. Briefly hold Down after Camera02.
+Look for `Experimental face 42` with a proposed and written root at the
+start of each run of writes. A hit alone does not establish a write.
+Press Escape to reset. This explicitly requests the lateral branch on moving face 10
+samples. The original decision to schedule it is still under investigation.
+
 The prepared balcony scene uses `.placement` to apply the initial height
 from the original collision triangle while preserving checkpoint XY and
 orientation. This is not a continuous collision solver.
