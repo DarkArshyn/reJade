@@ -338,6 +338,115 @@ impl Session {
     }
 }
 
+/// Bounded CPU replay for the PC balcony. The search has already run.
+/// Inputs are the previous collision transform translation, the proposed
+/// world root, the initial collision word and ordered lower-sphere
+/// emissions (face, flags) before preprocessing. Unknown cases return None.
+#[derive(Debug)]
+pub struct ContactReplay {
+    pub floor_word: u16,
+    pub retry_word: Option<u16>,
+    pub floor_position: Vec3,
+    pub side: Option<SideRetry>,
+    pub restored: bool,
+    pub final_position: Vec3,
+}
+
+impl Balcony {
+    /// Reconstruct the 006B1A8A branch for an eligible moving object
+    /// (object flag 4, signed motion flags, otherwise clear collision word).
+    /// Use the motion component at integration, before primitive callbacks.
+    pub fn replay_entry_word(
+        object_flags: u32,
+        initial_word: u16,
+        flags: u32,
+        velocity: [f32; 2],
+        scale: f32,
+        history: Vec3,
+        proposed: Vec3,
+    ) -> Option<u16> {
+        if object_flags & 4 == 0 || initial_word != 0 || flags & 0x80000000 == 0 {
+            return None;
+        }
+        let restore = flags & 0x400000 != 0
+            && (0..2).all(|i| {
+                (velocity[i] * scale).abs() < 0.001 && (history[i] - proposed[i]).abs() < 0.001
+            });
+        Some(if restore { 0x8000 } else { 0 })
+    }
+
+    pub fn replay_contacts(
+        &self,
+        history: Vec3,
+        proposed: Vec3,
+        entry: u16,
+        emitted: &[(u32, u32)],
+    ) -> Option<ContactReplay> {
+        if !matches!(entry, 0 | 0x8000) {
+            return None;
+        }
+        // For identical floor duplicates the first survives. An emitted
+        // suppressed lateral record requests 0x10 even though its vector is stale.
+        let &(face, 0x61) = emitted.first()? else {
+            return None;
+        };
+        if !matches!(face, 10 | 12) {
+            return None;
+        }
+        let floor = (face, 0x61);
+        let rejected = (42, 0x800010a1);
+        let pending = if emitted == [floor] || emitted == [floor, floor] {
+            false
+        } else if face == 10
+            && (emitted == [floor, rejected] || emitted == [floor, rejected, floor, rejected])
+        {
+            true
+        } else {
+            return None;
+        };
+        let previous = self.center(history);
+        let center = self.center(proposed);
+        let ground = self
+            .lower_face(center, face)?
+            .response(previous, 0, 0x2cc4)?;
+        if ground == [0.; 3] {
+            return None;
+        }
+        let floor_position = std::array::from_fn(|i| proposed[i] + ground[i]);
+        let side = if pending {
+            let initial = self.lower_face(center, 42)?;
+            if initial.response(previous, 4, 0x2cc4).is_some() {
+                return None;
+            }
+            // Revisit after the floor write with bit 0x04 cleared. The
+            // ordinary lateral correction requests 0x40. side_retry checks
+            // the updated center again and declines unresolved intersections.
+            Some(self.side_retry(previous, floor_position)?)
+        } else {
+            None
+        };
+        let restored = entry & 0x8000 != 0;
+        let final_position = if restored {
+            let current = side.as_ref().map_or(floor_position, |s| s.direct);
+            std::array::from_fn(|i| current[i] + (history[i] - current[i]))
+        } else {
+            side.as_ref().map_or(floor_position, |s| s.adjusted)
+        };
+        // Floor bit plus the suppressed side request (0068FBB0).
+        // 006B1C60 clears 0x04 and applies 0xfc0f before the
+        // selected side sets 0x4000 and requests 0x40.
+        let floor_word = entry | 4 | if pending { 0x10 } else { 0 };
+        Some(ContactReplay {
+            floor_word,
+            retry_word: pending.then_some((floor_word & 0xfc0b) | 0x4040),
+            floor_position,
+            side,
+            restored,
+            final_position,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -516,6 +625,209 @@ mod tests {
             .prince_step_side_retry(&g, [0.; 2], false, 0., camera)
             .is_none());
         assert_eq!(first, root(&s));
+    }
+    #[test]
+    fn entry_uses_both_horizontal_components_and_motion_flags() {
+        let entry = |flags, y, x| {
+            Balcony::replay_entry_word(4, 0, flags, [0., y], 0.5, [0.; 3], [x, 0., 1.])
+        };
+        for (object, initial) in [(0, 0), (4, 1), (4, 0x8000)] {
+            assert_eq!(
+                Balcony::replay_entry_word(
+                    object, initial, 0x80400000, [0.; 2], 1., [0.; 3], [0.; 3]
+                ),
+                None
+            );
+        }
+        let below = 0.001_f32.next_down();
+        for axis in 0..2 {
+            for sign in [-1., 1.] {
+                for (value, expected) in [(below, 0x8000), (0.001, 0), (0.001_f32.next_up(), 0)] {
+                    let mut motion = [0.; 2];
+                    let mut history = [0.; 3];
+                    motion[axis] = sign * value * 2.;
+                    history[axis] = sign * value;
+                    assert_eq!(
+                        Balcony::replay_entry_word(4, 0, 0x80400000, motion, 0.5, [0.; 3], [0.; 3]),
+                        Some(expected)
+                    );
+                    assert_eq!(
+                        Balcony::replay_entry_word(4, 0, 0x80400000, [0.; 2], 1., history, [0.; 3]),
+                        Some(expected)
+                    );
+                }
+            }
+        }
+        assert_eq!(entry(0, 0., 0.), None);
+        assert_eq!(entry(0x80000000, 0., 0.), Some(0));
+        assert_eq!(entry(0x80400000, 0., 0.), Some(0x8000));
+        assert_eq!(entry(0x80400000, -0.002, 0.), Some(0));
+        assert_eq!(entry(0x80400000, 0., 0.001), Some(0));
+    }
+    #[test]
+    fn floor_does_not_request_a_side_retry_by_itself() {
+        let g = geometry();
+        let p = [2.25, 3.5, 3.9];
+        let h = [2.6, 3.5, 4.];
+        let r = g.replay_contacts(h, p, 0, &[(10, 0x61)]).unwrap();
+        assert!(r.side.is_none());
+        assert_eq!(r.final_position, r.floor_position);
+        assert!(g.replay_contacts(h, p, 0, &[(10, 0x62)]).is_none());
+    }
+    #[test]
+    fn retry_retains_history_until_the_final_scan() {
+        let g = geometry();
+        let p = [2.25, 3.5, 3.9];
+        let h = [2.6, 3.5, 4.];
+        let events = [(10, 0x61), (42, 0x800010a1)];
+        for unsupported in [
+            &events[..0],
+            &events[1..],
+            &[(11, 0x61)],
+            &[(12, 0x61), events[1]],
+            &[events[0], (42, 0xa1)],
+            &[events[1], events[0]],
+            &[events[0], events[0], events[1]],
+        ] {
+            assert!(g.replay_contacts(h, p, 0, unsupported).is_none());
+        }
+        let r = g.replay_contacts(h, p, 0x8000, &events).unwrap();
+        assert_eq!((r.floor_word, r.retry_word), (0x8014, Some(0xc040)));
+        assert!(r.side.is_some() && r.restored);
+        assert_eq!(r.final_position, h);
+        let direct = g.replay_contacts(h, p, 0, &events.repeat(2)).unwrap();
+        assert_eq!(direct.final_position, direct.side.unwrap().adjusted);
+        assert!(g.replay_contacts(h, p, 4, &events).is_none());
+    }
+    #[test]
+    #[ignore = "Requires the qualified PC scheduling capture and decoded balcony"]
+    fn captured_schedule() {
+        use std::{collections::BTreeMap, path::PathBuf};
+        let path = |n| PathBuf::from(std::env::var_os(n).unwrap());
+        let load = |suffix: &str, size: usize| {
+            let bytes = std::fs::read(
+                path("REJADE_RETRY_CAPTURE").join(format!("prince-contact-exit-{suffix}.bin")),
+            )
+            .unwrap();
+            assert_eq!(bytes.len() % size, 0, "partial {suffix} record");
+            bytes
+        };
+        let g = Balcony::load(&path("REJADE_BALCONY_CONTACTS")).unwrap();
+        let vec =
+            |r: &[u8], i| -> Vec3 { std::array::from_fn(|j| f32::from_bits(word(r, i + 4 * j))) };
+        let mut events = BTreeMap::<u32, Vec<_>>::new();
+        let mut visits = BTreeMap::<u32, Vec<_>>::new();
+        let mut queue = BTreeMap::<u32, Vec<_>>::new();
+        for r in load("attribution", 160).as_chunks::<160>().0 {
+            if word(r, 144) == 0 {
+                events
+                    .entry(word(r, 0))
+                    .or_default()
+                    .push((word(r, 132), word(r, 128)));
+            }
+        }
+        let primitives = load("primitive", 512);
+        for r in primitives.as_chunks::<512>().0 {
+            if word(r, 4) == 31 && vec(r, 272) == [0., 0., 0.5] {
+                visits.entry(word(r, 0)).or_default().push(&r[..]);
+            }
+        }
+        for r in load("records", 128).as_chunks::<128>().0 {
+            if word(r, 4) == 20 {
+                queue.entry(word(r, 0)).or_default().push((
+                    word(r, 108),
+                    word(r, 112),
+                    word(r, 116),
+                ));
+            }
+        }
+        let motion = load("integrator", 256);
+        let mut inputs = BTreeMap::new();
+        // One before/after pair per frame. Use the post-integration sample.
+        assert_eq!(motion.len() % 512, 0);
+        for pair in motion.as_chunks::<512>().0 {
+            let (before, after) = pair.split_at(256);
+            let t = word(before, 0);
+            assert_eq!((word(before, 4), word(after, 4), word(after, 0)), (0, 1, t));
+            assert!(inputs.insert(t, after).is_none());
+        }
+        let stages = load("stages", 512);
+        let mut roots = BTreeMap::new();
+        for r in stages.as_chunks::<512>().0 {
+            let key = (word(r, 0), word(r, 8));
+            if matches!(key.1, 10 | 11) {
+                assert!(roots.insert(key, r).is_none());
+            }
+        }
+        assert_eq!(visits.len(), 1225);
+        for (&t, p) in &visits {
+            let m = inputs[&t];
+            let root = roots[&(t, 10)];
+            assert_eq!(word(root, 24), word(m, 28));
+            for (pass, visit) in p.iter().enumerate() {
+                assert_eq!(word(visit, 28) as usize, pass);
+            }
+            let [x, y, _] = vec(m, 40);
+            let predicted = Balcony::replay_entry_word(
+                word(root, 24),
+                u16::try_from(word(root, 492)).unwrap(),
+                word(m, 16),
+                [x, y],
+                f32::from_bits(word(m, 36)),
+                vec(p[0], 336),
+                vec(p[0], 404),
+            );
+            assert_eq!(predicted.map(u32::from), Some(word(p[0], 424)), "entry {t}");
+        }
+        let mut counts = [0; 4];
+        for r in stages.as_chunks::<512>().0 {
+            if word(r, 8) != 11 {
+                continue;
+            }
+            let t = word(r, 0);
+            let Some(p) = visits.get(&t) else { continue };
+            let Some(input) = events.get(&t) else {
+                continue;
+            };
+            if input.iter().any(|&(_, f)| !matches!(f, 0x61 | 0x800010a1)) {
+                continue;
+            }
+            let entry = word(p[0], 424);
+            let result = g
+                .replay_contacts(vec(p[0], 336), vec(p[0], 404), entry as u16, input)
+                .unwrap_or_else(|| panic!("frame {t}"));
+            let side = result.side.is_some();
+            counts[2 * usize::from(side) + usize::from(result.restored)] += 1;
+            assert_eq!(p.len(), if side { 3 } else { 1 });
+            let records = &queue[&t];
+            let retries = if side { input.len() / 2 } else { 0 };
+            assert_eq!(records.len(), input.len() + retries);
+            for (i, &(pass, flags, size)) in records.iter().enumerate() {
+                assert_eq!(pass, u32::from(i >= input.len()));
+                assert_eq!(size, u32::from(side));
+                assert_eq!(
+                    flags,
+                    u32::from(match pass {
+                        0 => result.floor_word,
+                        1 => result.retry_word.unwrap(),
+                        _ => panic!(),
+                    })
+                );
+            }
+            if let Some(s) = result.side {
+                assert_eq!(
+                    result.floor_position.map(f32::to_bits),
+                    vec(p[1], 404).map(f32::to_bits)
+                );
+                assert_eq!(s.direct.map(f32::to_bits), vec(p[2], 404).map(f32::to_bits));
+            }
+            assert_eq!(
+                result.final_position.map(f32::to_bits),
+                vec(r, 96).map(f32::to_bits),
+                "frame {t}"
+            );
+        }
+        assert_eq!(counts, [31, 1140, 25, 22]);
     }
     fn geometry() -> Balcony {
         let t = [[0., 0., 0.], [2., 0., 0.], [0., 2., 0.]];

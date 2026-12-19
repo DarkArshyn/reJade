@@ -91,8 +91,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 147 Rust tests compiled across 25 files in the Windows inventory,
-  with 107 default tests and 40 ignored tests requiring private fixtures.
+* Keep 151 Rust tests compiled across 25 files in the Windows inventory,
+  with 110 default tests and 41 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -111,7 +111,7 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-assets/src/actor/step/release.rs | 2 | 2 |
 | crates/jade-assets/src/actor/step/turn.rs | 9 | 7 |
 | crates/jade-assets/src/actor/tsot_idle.rs | 2 | 0 |
-| crates/jade-assets/src/balcony.rs | 9 | 3 |
+| crates/jade-assets/src/balcony.rs | 13 | 4 |
 | crates/jade-assets/src/curtain_field.rs | 1 | 0 |
 | crates/jade-assets/src/fixtures.rs | 5 | 2 |
 | crates/jade-assets/src/flight.rs | 4 | 2 |
@@ -173,6 +173,14 @@ and 12 distinct private tests, including two separate runs of the native
 retry test with different captures. The other 28 private tests were deferred. Before replaying the native
 retry test, verify all three streams against the same capture's SHA-256
 manifest. File sizes alone cannot establish provenance.
+
+The [contact scheduling replay](observations/2026-12-19-contact-scheduling.md)
+adds three public tests and one private test. The initial Windows run
+passed 110 public tests and four distinct private tests. The remaining
+37 private tests were deferred. The integrated Windows build passed all nine
+public balcony tests and the private scheduling test.
+Verify the extended capture against its
+private manifest before running the scheduling test.
 
 ## Explicit Python integration scripts
 
@@ -288,6 +296,7 @@ actor with matching sheath. Keep references outside runtime packages.
 | `actor::tests::initial_blend_uses_last_evaluated_pose` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::tests::converged_movement_retains_pose_history_across_reset` | `REJADE_BLEND_SCENE` | Blend | Package |
 | `actor::tests::session_preserves_history_between_commands` | `REJADE_BLEND_SCENE` | Blend | Package |
+| `balcony::tests::captured_schedule` | `REJADE_BALCONY_CONTACTS`, `REJADE_RETRY_CAPTURE` | Decoded FF000CB9 and SHA-256 verified targeted PC exit capture directory (integrator, primitive, attribution, records and stages) | Mixed |
 | `balcony::tests::native_retry_positions` | `REJADE_BALCONY_CONTACTS`, `REJADE_CONTACT_RECORDS`, `REJADE_CONTACT_STAGES`, `REJADE_CONTACT_PRIMITIVES` | Decoded FF000CB9 plus matching records, stages and primitive streams from either sphere attribution or exit conditions | Mixed |
 | `balcony::tests::side_retry_changes_motion_until_reset` | `REJADE_BALCONY_CONTACTS`, `REJADE_FULL_SCENE`, `REJADE_FULL_UI` | Decoded FF000CB9, Full scene and matching native UI | Package |
 | `balcony::tests::native_balcony_faces` | `REJADE_BLEND_SCENE`, `REJADE_BALCONY_CONTACTS`, `REJADE_CONTACT_BRANCHES`, `REJADE_CONTACT_ATTRIBUTION`, `REJADE_CONTACT_RECORDS` | Blend, decoded FF000CB9, exit branches (256 B), sphere attribution (160 B), corrected object records (128 B) | Mixed |
