@@ -265,7 +265,7 @@ Strict lint validation can be performed separately:
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-Strict Clippy remains affected by 17 previously recorded diagnostics.
+The strict Clippy command passed on Windows with Rust 1.99.1 on 2026-12-19.
 The current macOS toolchain also reports a non-blocking dependency warning.
 See [Testing and validation](#testing-and-validation) for the evidence
 and limitations.
@@ -900,8 +900,8 @@ See [Rust issue #74840](https://github.com/rust-lang/rust/issues/74840) for the 
 
 ### Other known diagnostics
 
-- Strict Clippy remains blocked by 17 diagnostics reproduced against the
-  pre-migration source tree. No strict-Clippy success is claimed.
+- The 17 historical Clippy diagnostics were resolved on Windows on
+  2026-12-19. Earlier platform results remain specific to their recorded runs.
 - The recorded RADV environment emits a conformance warning whose exact
   cause remains unknown. The tested integrations nevertheless passed.
 - The macOS loader reports a difference between the local Khronos

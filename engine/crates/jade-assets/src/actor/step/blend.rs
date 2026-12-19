@@ -457,8 +457,8 @@ impl Step {
             };
         }
         for m in &mut world {
-            for i in 0..3 {
-                m[3][i] += self.offset.get()[i];
+            for (i, value) in m[3][..3].iter_mut().enumerate() {
+                *value += self.offset.get()[i];
             }
         }
         world
@@ -479,8 +479,9 @@ fn inverse(m: Matrix) -> Matrix {
             result[i][j] = m[j][i];
         }
     }
-    for i in 0..3 {
-        result[3][i] = -(0..3).map(|j| m[3][j] * result[j][i]).sum::<f32>();
+    let (rotation, translation) = result.split_at_mut(3);
+    for (i, value) in translation[0][..3].iter_mut().enumerate() {
+        *value = -(0..3).map(|j| m[3][j] * rotation[j][i]).sum::<f32>();
     }
     result
 }
@@ -558,9 +559,9 @@ mod tests {
             }
             let middle = mix(identity(), m, 0.5);
             let product = multiply(middle, inverse(middle));
-            for i in 0..4 {
-                for j in 0..4 {
-                    assert!((product[i][j] - identity()[i][j]).abs() < 1e-6);
+            for (i, values) in product.iter().enumerate() {
+                for (j, &value) in values.iter().enumerate() {
+                    assert!((value - identity()[i][j]).abs() < 1e-6);
                 }
             }
         }
@@ -644,7 +645,7 @@ mod tests {
         let u = |r: &[u8], at| u32::from_le_bytes(r[at..at + 4].try_into().unwrap());
         let f = |r: &[u8], at| f32::from_bits(u(r, at));
         let mut rows = std::collections::BTreeMap::<u32, [Option<&[u8]>; 4]>::new();
-        for row in data.chunks_exact(512) {
+        for row in data.as_chunks::<512>().0 {
             if u(row, 12) == 16 && u(row, 8) < 4 {
                 rows.entry(u(row, 0)).or_default()[u(row, 8) as usize] = Some(row);
             }
@@ -720,7 +721,7 @@ mod tests {
         let bytes = std::fs::read(std::env::var("REJADE_BODY_REFERENCE").unwrap()).unwrap();
         assert_eq!(bytes.len() % 72, 0);
         let mut error = 0f32;
-        for row in bytes.chunks_exact(72) {
+        for row in bytes.as_chunks::<72>().0 {
             let action = u32::from_le_bytes(row[0..4].try_into().unwrap());
             let t = f32::from_le_bytes(row[4..8].try_into().unwrap());
             let phase = match action {
@@ -732,11 +733,11 @@ mod tests {
                 _ => panic!("Unexpected reference action"),
             };
             let root = step.locals(phase, f64::from(t) / 15., 0.)[0];
-            for i in 0..4 {
-                for j in 0..4 {
+            for (i, values) in root.iter().enumerate() {
+                for (j, &value) in values.iter().enumerate() {
                     let offset = 8 + (i * 4 + j) * 4;
                     let expected = f32::from_le_bytes(row[offset..offset + 4].try_into().unwrap());
-                    error = error.max((root[i][j] - expected).abs());
+                    error = error.max((value - expected).abs());
                 }
             }
         }

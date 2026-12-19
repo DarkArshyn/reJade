@@ -48,7 +48,7 @@ mod tests {
         let stages = std::fs::read(dir.join("prince-compare-stages.bin")).unwrap();
         assert_eq!(stages.len() % 512, 0);
         let mut rates = std::collections::BTreeMap::new();
-        for row in stages.chunks_exact(512) {
+        for row in stages.as_chunks::<512>().0 {
             if u(row, 8) == 0 && u(row, 12) == 3 {
                 rates.insert(u(row, 0), f64::from(f(row, 192)));
                 assert_eq!(f(row, 400), 0.);
@@ -59,7 +59,7 @@ mod tests {
         assert_eq!(controller.len() % 32, 0);
         let mut start = None;
         let mut episodes = Vec::new();
-        for row in controller.chunks_exact(32) {
+        for row in controller.as_chunks::<32>().0 {
             if u(row, 4) == 3 {
                 start.get_or_insert(u(row, 0));
             } else if let Some(first) = start.take() {

@@ -5,15 +5,19 @@ pub(super) fn advance_run_rate(rate: f32, dt: f32) -> f32 {
 // Bounded source turns, independently checked against GOG controller captures.
 #[cfg(test)]
 use std::f32::consts::PI;
+// Exact native f32 thresholds (2.181662082672119 radians and 3.299999952316284).
+const TURN_ANGLE: f32 = 2.181_662;
+const RUN_SPEED: f32 = 3.3;
+
 pub(super) fn stationary_turn(yaw: f32, direction: [f32; 2]) -> bool {
     let forward = [yaw.sin(), -yaw.cos()];
     let angle = (forward[0] * direction[1] - forward[1] * direction[0])
         .atan2(forward[0] * direction[0] + forward[1] * direction[1]);
-    angle.abs() > 2.181662082672119_f32
+    angle.abs() > TURN_ANGLE
 }
 /// Native category overrides and rapid-turn predicate. The 0.7 value is an f32 constant.
 pub(super) fn select(category: i32, speed: f32, current: u32, elapsed: f64) -> u32 {
-    let category = if speed > 3.299999952316284_f32 {
+    let category = if speed > RUN_SPEED {
         2
     } else if category == -2 {
         0
@@ -35,7 +39,11 @@ mod tests {
     use super::*;
     #[test]
     fn strict_native_stationary_boundary() {
-        let a = 2.181662082672119_f32;
+        assert_eq!(TURN_ANGLE.to_bits(), 0x400b_a05a);
+        assert_eq!(RUN_SPEED.to_bits(), 0x4053_3333);
+        assert_eq!(select(0, RUN_SPEED, 0, 1.), 7);
+        assert_eq!(select(0, RUN_SPEED.next_up(), 0, 1.), 11);
+        let a = TURN_ANGLE;
         assert!(!stationary_turn(0., [0., -1.]));
         assert!(!stationary_turn(0., [1., 0.]));
         assert!(stationary_turn(0., [0., 1.]));
@@ -83,7 +91,7 @@ mod tests {
         let mut elapsed = 0.;
         let mut max_error = 0f32;
         let mut count = 0;
-        for row in data.chunks_exact(512) {
+        for row in data.as_chunks::<512>().0 {
             if u(row, 12) != 7 {
                 continue;
             }
@@ -194,7 +202,7 @@ mod tests {
         let mut elapsed = 0.;
         let mut error = 0f32;
         let mut samples = 0;
-        for row in data.chunks_exact(512) {
+        for row in data.as_chunks::<512>().0 {
             if u(row, 12) != 11 {
                 continue;
             }
@@ -320,7 +328,7 @@ mod tests {
         let f = |b: &[u8], o: usize| f32::from_bits(u(b, o));
         let clip = step.rapid_turn.as_ref().unwrap();
         let (mut start, mut elapsed, mut error, mut samples) = (None, 0., 0f32, 0);
-        for row in data.chunks_exact(512) {
+        for row in data.as_chunks::<512>().0 {
             if u(row, 12) != 14 {
                 continue;
             }
@@ -407,7 +415,7 @@ mod tests {
         let mut previous: Option<&[u8]> = None;
         let mut error = 0f32;
         let mut count = 0;
-        for row in data.chunks_exact(512) {
+        for row in data.as_chunks::<512>().0 {
             if u(row, 8) != 0 || f(row, 32) <= 0. {
                 continue;
             }

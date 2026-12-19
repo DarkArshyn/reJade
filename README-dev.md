@@ -1058,7 +1058,7 @@ The final menu package and native UI were regenerated using the renamed exporter
 
 The migration also validated selected historical package readers, mixed-generation packages, native menu profile creation and the optional external graphics settings bridge.
 
-Strict Clippy validation remains blocked by 17 diagnostics also reproduced against the pre-migration OpenJade source tree. No additional diagnostics were observed in the equivalent comparison.
+The migration comparison reproduced 17 strict Clippy diagnostics from the pre-migration OpenJade source tree. On 2026-12-19, the full Windows workspace passed strict Clippy with Rust 1.99.1 after those diagnostics were resolved.
 
 The current locally generated reference package is located under `reports/generated/tsot/`.
 
