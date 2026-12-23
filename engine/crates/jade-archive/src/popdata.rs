@@ -47,6 +47,48 @@ pub struct PopIndex {
     pub entries: Vec<PopEntry>,
 }
 
+/// Read stored POPData ranges by zero-based table ordinal.
+/// Keep the underlying bytes stable while the archive is open.
+pub struct PopArchive<R> {
+    reader: R,
+    index: PopIndex,
+    stored_bytes: usize,
+}
+
+impl<R: Read + Seek> PopArchive<R> {
+    /// Validate the index once and retain the same stream for content reads.
+    pub fn with_limits(mut reader: R, limits: Limits) -> Result<Self> {
+        let index = PopIndex::with_limits(&mut reader, limits)?;
+        Ok(Self {
+            reader,
+            index,
+            stored_bytes: limits.stored_bytes,
+        })
+    }
+
+    /// The table and absolute ranges used by this reader.
+    pub fn index(&self) -> &PopIndex {
+        &self.index
+    }
+
+    /// Return the entire indexed range without stripping a header or decoding it.
+    /// The stored byte budget applies separately to each call.
+    pub fn read_stored(&mut self, ordinal: usize) -> Result<Vec<u8>> {
+        let entry = self
+            .index
+            .entries
+            .get(ordinal)
+            .ok_or(Error::Invalid("unknown POPData ordinal"))?;
+        if entry.length as usize > self.stored_bytes {
+            return Err(Error::Limit("stored bytes"));
+        }
+        self.reader.seek(SeekFrom::Start(entry.start))?;
+        let mut bytes = crate::buffer(u64::from(entry.length))?;
+        self.reader.read_exact(&mut bytes)?;
+        Ok(bytes)
+    }
+}
+
 fn number(reader: &mut impl Read) -> Result<u32> {
     let mut bytes = [0; 4];
     reader.read_exact(&mut bytes)?;
@@ -208,5 +250,58 @@ mod tests {
                 Err(Error::Limit(_))
             ));
         }
+    }
+
+    #[test]
+    fn reads_complete_ranges_by_local_ordinal() {
+        let mut bytes = sample();
+        bytes[12..16].copy_from_slice(&4u32.to_le_bytes());
+        bytes.truncate(26);
+        bytes.extend(b"DDS ");
+        let mut archive = PopArchive::with_limits(
+            Cursor::new(&bytes),
+            Limits {
+                stored_bytes: 4,
+                ..Limits::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(archive.index().entries[0].start, 26);
+        assert!(archive.read_stored(usize::MAX).is_err());
+        assert_eq!(archive.read_stored(0).unwrap(), b"DDS ");
+        assert_eq!(archive.read_stored(0).unwrap(), b"DDS ");
+        let mut limited = PopArchive::with_limits(
+            Cursor::new(bytes),
+            Limits {
+                stored_bytes: 3,
+                ..Limits::default()
+            },
+        )
+        .unwrap();
+        assert!(matches!(limited.read_stored(0), Err(Error::Limit(_))));
+    }
+
+    #[test]
+    fn propagates_content_io_failures() {
+        struct Stream(Cursor<Vec<u8>>);
+        impl Read for Stream {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                self.0.read(buf)
+            }
+        }
+        impl Seek for Stream {
+            fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+                if pos == SeekFrom::Start(26) {
+                    return Err(std::io::Error::other("seek failed"));
+                }
+                self.0.seek(pos)
+            }
+        }
+        let mut blocked =
+            PopArchive::with_limits(Stream(Cursor::new(sample())), Limits::default()).unwrap();
+        assert!(matches!(blocked.read_stored(0), Err(Error::Io(_))));
+        let mut short = PopArchive::with_limits(Cursor::new(sample()), Limits::default()).unwrap();
+        short.reader.get_mut().pop();
+        assert!(matches!(short.read_stored(0), Err(Error::Io(_))));
     }
 }

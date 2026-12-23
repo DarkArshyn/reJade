@@ -186,3 +186,17 @@ This check is linear and reads no payloads.
 `header_words()` preserves all 17 little-endian words. Counts and links
 do not establish edition, timestamps or the meaning of the high size bit.
 See [family identification](BF.md#native-index) and the [Windows comparison](../observations/2026-12-23-native-archive-index.md).
+
+## Byte ranges for stored reads
+
+All ranges here are half-open byte intervals. For an indexed entry with
+payload offset P and length N, the little-endian prefix occupies [P−4,P)
+and the stored bytes occupy [P,P+N). The reader checks the entire size
+word against the file record. For each validated Block with relative
+offset B and stored length S, the descriptor occupies [P+B−8,P+B)
+and its data occupies [P+B,P+B+S). Logical offsets accumulate decoded
+lengths from zero. Equal lengths identify verbatim blocks. The last
+stored block ends at T. The zero pair occupies [T,T+8) and the remaining
+tail occupies [T+8,P+N). Neither contributes decoded bytes.
+
+See the [content comparison](../observations/2026-12-24-native-archive-content.md).

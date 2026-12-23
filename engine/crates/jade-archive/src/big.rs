@@ -87,14 +87,6 @@ fn link(value: u32, count: u32) -> Result<Option<usize>> {
     }
 }
 
-fn buffer(len: u64) -> Result<Vec<u8>> {
-    let len = usize::try_from(len).map_err(|_| Error::Limit("buffer length"))?;
-    let mut bytes = Vec::new();
-    bytes.try_reserve_exact(len)?;
-    bytes.resize(len, 0);
-    Ok(bytes)
-}
-
 impl<R: Read + Seek> BigArchive<R> {
     /// Reads and checks the header and all tables. Payloads are read on demand.
     pub fn new(reader: R) -> Result<Self> {
@@ -109,7 +101,7 @@ impl<R: Read + Seek> BigArchive<R> {
                 return Err(Error::Invalid("table lies outside the file"));
             }
             reader.seek(SeekFrom::Start(offset))?;
-            let mut bytes = buffer(len)?;
+            let mut bytes = crate::buffer(len)?;
             reader.read_exact(&mut bytes)?;
             Ok(bytes)
         };
@@ -255,7 +247,7 @@ impl<R: Read + Seek> BigArchive<R> {
                 "payload length differs from its file record",
             ));
         }
-        let mut bytes = buffer(u64::from(len))?;
+        let mut bytes = crate::buffer(u64::from(len))?;
         self.reader.read_exact(&mut bytes)?;
         Ok(bytes)
     }

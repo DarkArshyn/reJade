@@ -63,3 +63,17 @@ Table bytes and entry count use the corresponding Limits fields. Payload
 budgets do not apply. Names are untrusted display metadata. No extraction,
 content validation or decoding is provided by this Rust index.
 See the [comparison](../observations/2026-12-23-native-archive-index.md).
+
+## Stored content
+
+Use `PopArchive::with_limits(reader, limits)` to retain the validated
+index and stream together. Select a zero-based ordinal from
+`archive.index().entries` and call `archive.read_stored(ordinal)`.
+Each read seeks to the absolute start and returns exactly the declared
+length, including any format signature. Keep the underlying file stable.
+The byte range is [4 + table_bytes + data_offset, start + length).
+The stored byte limit applies per read. An invalid ordinal, insufficient
+budget, seek error or short read fails the operation. No BIG framing,
+name lookup or decompression is applied.
+
+See the [content comparison](../observations/2026-12-24-native-archive-content.md).

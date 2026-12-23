@@ -1,4 +1,4 @@
-//! Indexes POPData.BF and reads BIG v37 (prince.bf) from the PC GOG release of
+//! Reads POPData.BF and BIG v37 (prince.bf) from the PC GOG release of
 //! *Prince of Persia: The Sands of Time*.
 //!
 //! ```no_run
@@ -18,7 +18,7 @@
 
 mod big;
 mod popdata;
-pub use popdata::{identify, Container, PopEntry, PopIndex};
+pub use popdata::{identify, Container, PopArchive, PopEntry, PopIndex};
 pub mod envelope;
 pub mod lzo;
 
@@ -100,4 +100,12 @@ impl From<std::collections::TryReserveError> for Error {
     fn from(_: std::collections::TryReserveError) -> Self {
         Self::Limit("allocation failed")
     }
+}
+
+fn buffer(len: u64) -> Result<Vec<u8>> {
+    let len = usize::try_from(len).map_err(|_| Error::Limit("buffer length"))?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(len)?;
+    bytes.resize(len, 0);
+    Ok(bytes)
 }

@@ -93,8 +93,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* The Windows inventory contains 186 Rust tests across 32 files,
-  with 143 default tests and 43 ignored tests requiring private fixtures.
+* The Windows inventory contains 188 Rust tests across 32 files,
+  with 145 default tests and 43 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -133,14 +133,14 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-archive/src/big.rs | 12 | 0 |
 | crates/jade-archive/src/envelope.rs | 6 | 0 |
 | crates/jade-archive/src/lzo.rs | 8 | 0 |
-| crates/jade-archive/src/popdata.rs | 4 | 0 |
+| crates/jade-archive/src/popdata.rs | 6 | 0 |
 | crates/jade-archive/tests/original_archive.rs | 1 | 1 |
 | crates/jade-archive/tests/popdata.rs | 1 | 1 |
 
 The original contribution added 14 default tests and one ignored test.
 [Reader hardening](observations/2026-12-23-big-reader-hardening.md) added nine
 default tests. The [index follow-up](observations/2026-12-23-native-archive-index.md)
-adds seven default tests and one ignored test. The totals include these files and exclude the compile-only
+adds seven default tests and one ignored test. [Stored reads](observations/2026-12-24-native-archive-content.md) add two default tests. The totals include these files and exclude the compile-only
 documentation example.
 
 The viewer's main.rs contains ten test attributes. Windows compiles the
