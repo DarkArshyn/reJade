@@ -29,7 +29,7 @@ invented names. Other BIG versions and byte orders remain refused.
 | Relative record offset | Meaning used by the reader |
 | --- | --- |
 | 0 | Raw size word; low 31 bits compared with the block prefix |
-| 4, 8, 12, 16 | Uninterpreted UInt32 values, exported by relative offset |
+| 4, 8, 12, 16 | UInt32 values exported by relative offset; see [links and folders](#record-links-and-folders) |
 | 20 | 64-byte name slot with NUL termination |
 
 The size high bit is retained separately, not treated as proof of compression.
@@ -42,6 +42,60 @@ External research reference: FulGerNet/pop-bf-lab, revision
 `76ac78a10751a08fda67e8d5f711171e6f2d9605` (2026-09-27),
 [archive reader](https://github.com/FulGerNet/pop-bf-lab/blob/76ac78a10751a08fda67e8d5f711171e6f2d9605/bf_lab/archives.py).
 The table arithmetic was independently checked against the local PC GOG file.
+
+## Record links and folders
+
+Added 2026-12-23 from the PC GOG archive only. The PowerShell reader does not
+interpret these fields. See the [recorded checks](../observations/2026-12-23-native-big-reader.md).
+
+A second table of 84-byte records follows the file records. It starts at
+`68 + 92 * Capacity` and holds one record per folder. The UInt32 at header
+offset 12 is the number of folders.
+
+| Relative offset | File record | Folder record |
+| --- | --- | --- |
+| 0 | Size word | Index of the last file in the folder |
+| 4 | Index of the next file in the same folder | Index of the last subfolder |
+| 8 | Index of the previous file in the same folder | Index of the next folder with the same parent |
+| 12 | Index of the containing folder | Index of the previous folder with the same parent |
+| 16 | Unix time in seconds (interpretation) | Index of the parent folder |
+| 20 | 64-byte name slot | 64-byte name slot |
+
+`FFFFFFFF` means none. Header offsets 44 and 48 repeat the file and folder
+counts, and offset 64 holds `Capacity - 1`. The other header words remain
+uninterpreted.
+
+Blocks start at multiples of 2,048 bytes. The length prefix and payload together
+fill whole multiples of 2,048 bytes, so the stored length includes filler.
+
+## Native Rust reader
+
+[`jade-archive`](../../engine/crates/jade-archive/src/lib.rs) reads the same
+bounded v37 layout without PowerShell. It has no dependencies and no unsafe code,
+and opens the archive for reading only. Entries are selected by ID.
+`read_stored` returns the exact stored payload. `read` also decodes the
+[block envelope](POP-LZO.md).
+
+It refuses the whole archive if a table or payload lies outside the file, a
+name is invalid, an ID is repeated, or a folder link is out of range or cyclic.
+The PowerShell reader keeps such entries with a diagnostic, so it remains the
+tool for inspecting damaged or unknown archives. Overlapping blocks are not
+detected by the Rust reader.
+
+The envelope is recognized without the `99 C0 FF EE` marker. The block chain
+must be consistent from the first byte and end with an explicit zero/zero pair;
+otherwise `read` returns the stored bytes. On the PC GOG archive this selects
+the same 3,302 resources as the marker probe.
+
+From `engine/`:
+
+```shell
+cargo run --release -p jade-archive --example big_archive -- PATH_TO_PRINCE_BF
+cargo run --release -p jade-archive --example big_archive -- PATH_TO_PRINCE_BF FF024957 NEW_FILE
+```
+
+The first command lists IDs, stored lengths and folder paths. The second writes
+one decoded resource and refuses to overwrite an existing file.
 
 ## Tool contract
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/jade-assets", "crates/jade-render", "crates/jade-render-vulkan", "apps/jade-viewer"]
+members = ["crates/jade-archive", "crates/jade-assets", "crates/jade-render", "crates/jade-render-vulkan", "apps/jade-viewer"]
 
 [workspace.package]
 version = "0.1.0"

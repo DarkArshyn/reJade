@@ -451,10 +451,11 @@ See [gamma bridge research](../docs/observations/2026-10-28-gamma-bridge.md).
 
 ## Workspace architecture
 
-The Rust workspace has four crates. Their current boundaries are pragmatic prototype boundaries, not the final runtime architecture. See the [code-grounded review and proposed migration](../docs/decisions/0002-runtime-direction.md#current-architecture-and-concrete-pressure-points).
+The Rust workspace has five crates. Their current boundaries are pragmatic prototype boundaries, not the final runtime architecture. See the [code-grounded review and proposed migration](../docs/decisions/0002-runtime-direction.md#current-architecture-and-concrete-pressure-points).
 
 | Crate | Responsibility |
 | --- | --- |
+| `jade-archive` | Read-only [BIG v37 access](../docs/formats/BIG.md#native-rust-reader): index, names, folders, block framing and LZO1X decoding. The viewer does not use it yet |
 | `jade-assets` | Package loading and validation, CPU session and scene ownership, camera-relative movement, actor preparation and effect progression, mutable diagnostic state and native UI logic |
 | `jade-render` | Backend-independent adapter/probe diagnostics; not yet a general rendering contract |
 | `jade-render-vulkan` | Prepared frame consumption, GPU resources, pipelines, transfers, synchronization, swapchain recreation and presentation |
@@ -512,6 +513,8 @@ These components form the foundation of the native Rust engine and are intended 
 The current viewer doesn't directly load original game archives. BF/BIG extraction, POP-LZO decoding and resource-format research are handled by the repository's separate PowerShell 7.6 LTS, managed C# and Python research tools.
 
 These tools contribute to the project's Jade Engine research but are not yet integrated as general-purpose native archive loaders.
+
+The separate [`jade-archive`](../docs/formats/BIG.md#native-rust-reader) crate reads BIG v37 archives natively. It returns decoded resource bytes and does not interpret them; no viewer path depends on it.
 
 #### Vulkan rendering and materials
 

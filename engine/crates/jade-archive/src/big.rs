@@ -1,0 +1,348 @@
+//! Header, index, names and folders of a BIG archive.
+//!
+//! All values are little-endian. Offsets of the parts, with `capacity` from the header:
+//!
+//! | Offset | Contents |
+//! | --- | --- |
+//! | 0 | Header: 17 words |
+//! | 68 | `capacity` index records of 8 bytes: payload offset, ID |
+//! | 68 + 8 * `capacity` | `capacity` file records of 84 bytes |
+//! | 68 + 92 * `capacity` | `capacity` folder records of 84 bytes |
+//!
+//! Both kinds of 84-byte record hold five words and a NUL-terminated 64-byte name. For files the
+//! words are length, next file, previous file, folder and Unix time; for folders they are last
+//! file, last subfolder, next folder, previous folder and parent folder. -1 means none.
+
+use crate::{envelope, Error, Result};
+use std::{
+    collections::HashMap,
+    io::{Read, Seek, SeekFrom},
+};
+
+const HEADER_WORDS: usize = 17;
+const INDEX_RECORD: usize = 8;
+const RECORD: usize = 84;
+const NAME: usize = 20;
+const NONE: u32 = u32::MAX;
+
+#[derive(Clone, Debug)]
+pub struct Entry {
+    /// Key the engine uses to refer to this file.
+    pub id: u32,
+    /// Position of the payload in the archive, after its length prefix.
+    pub offset: u64,
+    /// Bytes reserved for the payload, including unused space at its end.
+    pub stored_len: u32,
+    /// Index into [`BigArchive::directories`].
+    pub directory: Option<usize>,
+    /// Modification time of the packed file, in seconds since 1970.
+    pub modified: u32,
+    pub name: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Directory {
+    pub parent: Option<usize>,
+    pub name: String,
+}
+
+pub struct BigArchive<R> {
+    reader: R,
+    entries: Vec<Entry>,
+    directories: Vec<Directory>,
+    by_id: HashMap<u32, usize>,
+}
+
+fn word(bytes: &[u8], index: usize) -> u32 {
+    let b = &bytes[index * 4..index * 4 + 4];
+    u32::from_le_bytes([b[0], b[1], b[2], b[3]])
+}
+
+fn name(record: &[u8]) -> Result<String> {
+    let field = &record[NAME..RECORD];
+    let len = field
+        .iter()
+        .position(|&b| b == 0)
+        .ok_or(Error::Invalid("name is not terminated"))?;
+    let text = &field[..len];
+    if text.is_empty() || !text.iter().all(|b| (b' '..=b'~').contains(b)) {
+        return Err(Error::Invalid("name is not printable ASCII"));
+    }
+    Ok(text.iter().map(|&b| char::from(b)).collect())
+}
+
+/// Index of a folder, or `None` for -1.
+fn link(value: u32, count: u32) -> Result<Option<usize>> {
+    match value {
+        NONE => Ok(None),
+        v if v < count => Ok(Some(v as usize)),
+        _ => Err(Error::Invalid("folder index is out of range")),
+    }
+}
+
+impl<R: Read + Seek> BigArchive<R> {
+    /// Reads and checks the header and all tables. Payloads are read on demand.
+    pub fn new(mut reader: R) -> Result<Self> {
+        let size = reader.seek(SeekFrom::End(0))?;
+        let mut table = |offset: u64, len: u64| -> Result<Vec<u8>> {
+            if offset.checked_add(len).is_none_or(|end| end > size) {
+                return Err(Error::Invalid("table lies outside the file"));
+            }
+            reader.seek(SeekFrom::Start(offset))?;
+            let mut bytes = vec![0; len as usize];
+            reader.read_exact(&mut bytes)?;
+            Ok(bytes)
+        };
+
+        let header = table(0, HEADER_WORDS as u64 * 4)?;
+        if &header[..4] != b"BIG\0" {
+            return Err(Error::Unsupported("no BIG signature".into()));
+        }
+        let version = word(&header, 1);
+        if version != 37 {
+            return Err(Error::Unsupported(format!(
+                "BIG version {version}, expected 37"
+            )));
+        }
+        let (files, folders, capacity) = (word(&header, 2), word(&header, 3), word(&header, 8));
+        let (tables, index_offset) = (word(&header, 9), u64::from(word(&header, 13)));
+        if tables != 1 {
+            return Err(Error::Unsupported(format!(
+                "{tables} file tables, expected 1"
+            )));
+        }
+        if files > capacity || folders > capacity {
+            return Err(Error::Invalid("more records than the tables can hold"));
+        }
+
+        let file_offset = index_offset + INDEX_RECORD as u64 * u64::from(capacity);
+        let folder_offset = file_offset + RECORD as u64 * u64::from(capacity);
+        let index = table(index_offset, INDEX_RECORD as u64 * u64::from(files))?;
+        let file_table = table(file_offset, RECORD as u64 * u64::from(files))?;
+        let folder_table = table(folder_offset, RECORD as u64 * u64::from(folders))?;
+
+        let mut directories = Vec::with_capacity(folders as usize);
+        for record in folder_table.as_chunks::<RECORD>().0 {
+            directories.push(Directory {
+                parent: link(word(record, 4), folders)?,
+                name: name(record)?,
+            });
+        }
+        // Every folder must lead to a root, so that building a path always ends.
+        for start in 0..directories.len() {
+            let (mut at, mut depth) = (start, 0);
+            while let Some(parent) = directories[at].parent {
+                at = parent;
+                depth += 1;
+                if depth > directories.len() {
+                    return Err(Error::Invalid("folders contain each other"));
+                }
+            }
+        }
+
+        let mut entries = Vec::with_capacity(files as usize);
+        let mut by_id = HashMap::with_capacity(files as usize);
+        for (record, slot) in file_table
+            .as_chunks::<RECORD>()
+            .0
+            .iter()
+            .zip(index.as_chunks::<INDEX_RECORD>().0)
+        {
+            let entry = Entry {
+                id: word(slot, 1),
+                offset: u64::from(word(slot, 0)) + 4,
+                stored_len: word(record, 0),
+                directory: link(word(record, 3), folders)?,
+                modified: word(record, 4),
+                name: name(record)?,
+            };
+            if entry.offset + u64::from(entry.stored_len) > size {
+                return Err(Error::Invalid("payload lies outside the file"));
+            }
+            if by_id.insert(entry.id, entries.len()).is_some() {
+                return Err(Error::Invalid("two entries share an ID"));
+            }
+            entries.push(entry);
+        }
+        Ok(Self {
+            reader,
+            entries,
+            directories,
+            by_id,
+        })
+    }
+
+    /// Returns the payload exactly as stored, including unused space at its end.
+    pub fn read_stored(&mut self, id: u32) -> Result<Vec<u8>> {
+        let entry = self.entry(id).ok_or(Error::UnknownId(id))?;
+        let (offset, len) = (entry.offset, entry.stored_len);
+        self.reader.seek(SeekFrom::Start(offset - 4))?;
+        let mut prefix = [0; 4];
+        self.reader.read_exact(&mut prefix)?;
+        if u32::from_le_bytes(prefix) != len {
+            return Err(Error::Invalid(
+                "payload length differs from its file record",
+            ));
+        }
+        let mut bytes = vec![0; len as usize];
+        self.reader.read_exact(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// Returns the file contents, decompressed if the payload is compressed.
+    ///
+    /// Payloads that are not compressed are returned as stored.
+    pub fn read(&mut self, id: u32) -> Result<Vec<u8>> {
+        let stored = self.read_stored(id)?;
+        match envelope::blocks(&stored) {
+            Some(blocks) => envelope::decode(&stored, &blocks),
+            None => Ok(stored),
+        }
+    }
+}
+
+impl<R> BigArchive<R> {
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    pub fn directories(&self) -> &[Directory] {
+        &self.directories
+    }
+
+    pub fn entry(&self, id: u32) -> Option<&Entry> {
+        self.by_id.get(&id).map(|&i| &self.entries[i])
+    }
+
+    /// Folder names and file name joined with `/`, for display.
+    ///
+    /// The parts come from the archive: do not use the result as a file system path unchecked.
+    pub fn path(&self, entry: &Entry) -> String {
+        let mut parts = vec![entry.name.as_str()];
+        let mut at = entry.directory;
+        while let Some(i) = at {
+            parts.push(&self.directories[i].name);
+            at = self.directories[i].parent;
+        }
+        parts.reverse();
+        parts.join("/")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    const CAPACITY: u32 = 5;
+    const FILES: usize = 68 + 8 * CAPACITY as usize;
+    const FOLDERS: usize = FILES + 84 * CAPACITY as usize;
+
+    fn put(bytes: &mut [u8], at: usize, value: u32) {
+        bytes[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+
+    fn record(bytes: &mut [u8], at: usize, words: [u32; 5], name: &str) {
+        for (i, w) in words.into_iter().enumerate() {
+            put(bytes, at + 4 * i, w);
+        }
+        bytes[at + NAME..at + NAME + name.len()].copy_from_slice(name.as_bytes());
+    }
+
+    /// ROOT/Bin/one.bin (stored) and ROOT/two.bin (compressed, with unused space).
+    fn sample() -> Vec<u8> {
+        let mut compressed = Vec::new();
+        compressed.extend(44u32.to_le_bytes());
+        compressed.extend(12u32.to_le_bytes());
+        compressed.extend(b"\x15ABCD\x20\x07\x00\x00\x11\x00\x00");
+        compressed.extend([0; 30]);
+        let payloads: [&[u8]; 2] = [b"plain data", &compressed];
+
+        let mut b = vec![0; FOLDERS + 84 * CAPACITY as usize];
+        b[..4].copy_from_slice(b"BIG\0");
+        let header = [(1, 37), (2, 2), (3, 2), (8, CAPACITY), (9, 1), (13, 68)];
+        for (i, v) in header {
+            put(&mut b, i * 4, v);
+        }
+        record(&mut b, FILES, [10, NONE, NONE, 1, 1_068_542_280], "one.bin");
+        record(
+            &mut b,
+            FILES + 84,
+            [compressed.len() as u32, NONE, NONE, 0, 7],
+            "two.bin",
+        );
+        record(&mut b, FOLDERS, [1, 1, NONE, NONE, NONE], "ROOT");
+        record(&mut b, FOLDERS + 84, [0, NONE, NONE, NONE, 0], "Bin");
+        for (i, payload) in payloads.into_iter().enumerate() {
+            let at = b.len() as u32;
+            put(&mut b, 68 + 8 * i, at);
+            put(&mut b, 72 + 8 * i, 0xFF00_0001 + i as u32);
+            b.extend((payload.len() as u32).to_le_bytes());
+            b.extend_from_slice(payload);
+        }
+        b
+    }
+
+    fn open(bytes: Vec<u8>) -> Result<BigArchive<Cursor<Vec<u8>>>> {
+        BigArchive::new(Cursor::new(bytes))
+    }
+
+    #[test]
+    fn lists_entries_with_folders() {
+        let a = open(sample()).unwrap();
+        let paths: Vec<_> = a.entries().iter().map(|e| a.path(e)).collect();
+        assert_eq!(paths, ["ROOT/Bin/one.bin", "ROOT/two.bin"]);
+        let one = a.entry(0xFF00_0001).unwrap();
+        assert_eq!((one.stored_len, one.modified), (10, 1_068_542_280));
+        assert_eq!(a.directories().len(), 2);
+    }
+
+    #[test]
+    fn reads_payloads() {
+        let mut a = open(sample()).unwrap();
+        assert_eq!(a.read(0xFF00_0001).unwrap(), b"plain data");
+        assert_eq!(
+            a.read(0xFF00_0002).unwrap(),
+            [b"ABC".as_slice(), &[b'D'; 41]].concat()
+        );
+        assert_eq!(a.read_stored(0xFF00_0002).unwrap().len(), 50);
+        assert!(matches!(a.read(5), Err(Error::UnknownId(5))));
+    }
+
+    #[test]
+    fn rejects_inconsistent_archives() {
+        type Damage = fn(&mut Vec<u8>);
+        let cases: [(&str, Damage); 12] = [
+            ("signature", |b| b[0] = b'X'),
+            ("version", |b| put(b, 4, 38)),
+            ("file tables", |b| put(b, 36, 2)),
+            ("file count", |b| put(b, 8, CAPACITY + 1)),
+            ("huge capacity", |b| put(b, 32, u32::MAX)),
+            ("table offset", |b| put(b, 52, u32::MAX)),
+            ("payload offset", |b| put(b, 68, u32::MAX)),
+            ("duplicate ID", |b| put(b, 80, 0xFF00_0001)),
+            ("file folder", |b| put(b, FILES + 12, 2)),
+            ("folder loop", |b| put(b, FOLDERS + 16, 1)),
+            ("control character in name", |b| b[FILES + NAME] = 7),
+            ("unterminated name", |b| {
+                b[FILES + NAME..FILES + 84].fill(b'a')
+            }),
+        ];
+        for (what, damage) in cases {
+            let mut bytes = sample();
+            damage(&mut bytes);
+            assert!(open(bytes).is_err(), "{what}");
+        }
+        for len in 0..FOLDERS + 2 * 84 {
+            assert!(open(sample()[..len].to_vec()).is_err(), "cut at {len}");
+        }
+    }
+
+    #[test]
+    fn checks_the_length_prefix() {
+        let mut bytes = sample();
+        let at = FOLDERS + 84 * CAPACITY as usize;
+        put(&mut bytes, at, 11);
+        assert!(open(bytes).unwrap().read(0xFF00_0001).is_err());
+    }
+}
