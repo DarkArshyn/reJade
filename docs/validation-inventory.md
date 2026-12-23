@@ -127,6 +127,14 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-render-vulkan/src/frame_timing.rs | 1 | 0 |
 | crates/jade-render-vulkan/src/uv_motion.rs | 2 | 0 |
 | crates/jade-render-vulkan/src/window.rs | 2 | 0 |
+| crates/jade-archive/src/big.rs | 4 | 0 |
+| crates/jade-archive/src/envelope.rs | 3 | 0 |
+| crates/jade-archive/src/lzo.rs | 7 | 0 |
+| crates/jade-archive/tests/original_archive.rs | 1 | 1 |
+
+The four `jade-archive` files were added on 2026-12-23 and are not part of the
+totals above. They hold 14 default tests and one ignored test. The crate also
+has one compile-only documentation example.
 
 The viewer's main.rs contains ten test attributes. Windows compiles the
 locked-profile case and Unix compiles the dangling-profile case, so each
@@ -249,7 +257,9 @@ rows still depend on bounded evidence. No retirement proposed.
 
 ## Ignored Rust matrix
 
-Every row belongs to jade-assets. From engine/ set each listed variable
+Every row belongs to jade-assets. The only ignored test outside it is
+`decodes_every_entry` in jade-archive; its [observation](observations/2026-12-23-native-big-reader.md)
+gives the input and command. From engine/ set each listed variable
 to an absolute private path, then substitute the full first column in
 `cargo test -p jade-assets --lib MODULE::tests::NAME --locked -- --ignored --exact --color never`.
 Require one selected test. The names point to the source under
