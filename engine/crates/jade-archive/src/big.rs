@@ -10,10 +10,10 @@
 //! | 68 + 92 * `capacity` | `capacity` folder records of 84 bytes |
 //!
 //! Both kinds of 84-byte record hold five words and a NUL-terminated 64-byte name. For files the
-//! words are length, next file, previous file, folder and Unix time; for folders they are last
+//! words are length, next file, previous file, folder and possible Unix time; for folders they are last
 //! file, last subfolder, next folder, previous folder and parent folder. -1 means none.
 
-use crate::{envelope, Error, Result};
+use crate::{envelope, Error, Limits, Result};
 use std::{
     collections::HashMap,
     io::{Read, Seek, SeekFrom},
@@ -35,7 +35,7 @@ pub struct Entry {
     pub stored_len: u32,
     /// Index into [`BigArchive::directories`].
     pub directory: Option<usize>,
-    /// Modification time of the packed file, in seconds since 1970.
+    /// Raw word at +16, tentatively interpreted as Unix seconds.
     pub modified: u32,
     pub name: String,
 }
@@ -48,6 +48,7 @@ pub struct Directory {
 
 pub struct BigArchive<R> {
     reader: R,
+    limits: Limits,
     entries: Vec<Entry>,
     directories: Vec<Directory>,
     by_id: HashMap<u32, usize>,
@@ -68,7 +69,10 @@ fn name(record: &[u8]) -> Result<String> {
     if text.is_empty() || !text.iter().all(|b| (b' '..=b'~').contains(b)) {
         return Err(Error::Invalid("name is not printable ASCII"));
     }
-    Ok(text.iter().map(|&b| char::from(b)).collect())
+    let mut name = String::new();
+    name.try_reserve_exact(text.len())?;
+    name.extend(text.iter().copied().map(char::from));
+    Ok(name)
 }
 
 /// Index of a folder, or `None` for -1.
@@ -80,16 +84,29 @@ fn link(value: u32, count: u32) -> Result<Option<usize>> {
     }
 }
 
+fn buffer(len: u64) -> Result<Vec<u8>> {
+    let len = usize::try_from(len).map_err(|_| Error::Limit("buffer length"))?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(len)?;
+    bytes.resize(len, 0);
+    Ok(bytes)
+}
+
 impl<R: Read + Seek> BigArchive<R> {
     /// Reads and checks the header and all tables. Payloads are read on demand.
-    pub fn new(mut reader: R) -> Result<Self> {
+    pub fn new(reader: R) -> Result<Self> {
+        Self::with_limits(reader, Limits::default())
+    }
+
+    /// Check active table sizes at open. Payload budgets apply only when reading.
+    pub fn with_limits(mut reader: R, limits: Limits) -> Result<Self> {
         let size = reader.seek(SeekFrom::End(0))?;
         let mut table = |offset: u64, len: u64| -> Result<Vec<u8>> {
             if offset.checked_add(len).is_none_or(|end| end > size) {
                 return Err(Error::Invalid("table lies outside the file"));
             }
             reader.seek(SeekFrom::Start(offset))?;
-            let mut bytes = vec![0; len as usize];
+            let mut bytes = buffer(len)?;
             reader.read_exact(&mut bytes)?;
             Ok(bytes)
         };
@@ -115,13 +132,34 @@ impl<R: Read + Seek> BigArchive<R> {
             return Err(Error::Invalid("more records than the tables can hold"));
         }
 
+        let header_end = (HEADER_WORDS * 4) as u64;
+        if index_offset != header_end {
+            return Err(Error::Unsupported("expected index at byte 68".into()));
+        }
+        if files as usize > limits.entries || folders as usize > limits.directories {
+            return Err(Error::Limit("record count"));
+        }
+        // Each factor is at most u32::MAX times 92, so these sums fit u64.
+        let index_len = INDEX_RECORD as u64 * u64::from(files);
+        let file_len = RECORD as u64 * u64::from(files);
+        let folder_len = RECORD as u64 * u64::from(folders);
+        if index_len + file_len + folder_len > limits.table_bytes as u64 {
+            return Err(Error::Limit("active tables"));
+        }
         let file_offset = index_offset + INDEX_RECORD as u64 * u64::from(capacity);
         let folder_offset = file_offset + RECORD as u64 * u64::from(capacity);
-        let index = table(index_offset, INDEX_RECORD as u64 * u64::from(files))?;
-        let file_table = table(file_offset, RECORD as u64 * u64::from(files))?;
-        let folder_table = table(folder_offset, RECORD as u64 * u64::from(folders))?;
+        let metadata = [
+            0..header_end,
+            index_offset..index_offset + index_len,
+            file_offset..file_offset + file_len,
+            folder_offset..folder_offset + folder_len,
+        ];
+        let index = table(index_offset, index_len)?;
+        let file_table = table(file_offset, file_len)?;
+        let folder_table = table(folder_offset, folder_len)?;
 
-        let mut directories = Vec::with_capacity(folders as usize);
+        let mut directories = Vec::new();
+        directories.try_reserve_exact(folders as usize)?;
         for record in folder_table.as_chunks::<RECORD>().0 {
             directories.push(Directory {
                 parent: link(word(record, 4), folders)?,
@@ -129,19 +167,28 @@ impl<R: Read + Seek> BigArchive<R> {
             });
         }
         // Every folder must lead to a root, so that building a path always ends.
+        // A walk either reaches a root, joins an earlier walk or revisits its own mark.
+        let mut marks = Vec::new();
+        marks.try_reserve_exact(directories.len())?;
+        marks.resize(directories.len(), None);
         for start in 0..directories.len() {
-            let (mut at, mut depth) = (start, 0);
-            while let Some(parent) = directories[at].parent {
-                at = parent;
-                depth += 1;
-                if depth > directories.len() {
+            let mut next = Some(start);
+            while let Some(i) = next {
+                if marks[i] == Some(start) {
                     return Err(Error::Invalid("folders contain each other"));
                 }
+                if marks[i].is_some() {
+                    break;
+                }
+                marks[i] = Some(start);
+                next = directories[i].parent;
             }
         }
 
-        let mut entries = Vec::with_capacity(files as usize);
-        let mut by_id = HashMap::with_capacity(files as usize);
+        let mut entries = Vec::new();
+        entries.try_reserve_exact(files as usize)?;
+        let mut by_id = HashMap::new();
+        by_id.try_reserve(files as usize)?;
         for (record, slot) in file_table
             .as_chunks::<RECORD>()
             .0
@@ -156,7 +203,15 @@ impl<R: Read + Seek> BigArchive<R> {
                 modified: word(record, 4),
                 name: name(record)?,
             };
-            if entry.offset + u64::from(entry.stored_len) > size {
+            let start = entry.offset - 4;
+            let end = entry.offset + u64::from(entry.stored_len);
+            if metadata
+                .iter()
+                .any(|m| !m.is_empty() && start < m.end && m.start < end)
+            {
+                return Err(Error::Invalid("resource overlaps active metadata"));
+            }
+            if end > size {
                 return Err(Error::Invalid("payload lies outside the file"));
             }
             if by_id.insert(entry.id, entries.len()).is_some() {
@@ -166,6 +221,7 @@ impl<R: Read + Seek> BigArchive<R> {
         }
         Ok(Self {
             reader,
+            limits,
             entries,
             directories,
             by_id,
@@ -176,6 +232,9 @@ impl<R: Read + Seek> BigArchive<R> {
     pub fn read_stored(&mut self, id: u32) -> Result<Vec<u8>> {
         let entry = self.entry(id).ok_or(Error::UnknownId(id))?;
         let (offset, len) = (entry.offset, entry.stored_len);
+        if len as usize > self.limits.stored_bytes {
+            return Err(Error::Limit("stored bytes"));
+        }
         self.reader.seek(SeekFrom::Start(offset - 4))?;
         let mut prefix = [0; 4];
         self.reader.read_exact(&mut prefix)?;
@@ -184,20 +243,26 @@ impl<R: Read + Seek> BigArchive<R> {
                 "payload length differs from its file record",
             ));
         }
-        let mut bytes = vec![0; len as usize];
+        let mut bytes = buffer(u64::from(len))?;
         self.reader.read_exact(&mut bytes)?;
         Ok(bytes)
     }
 
     /// Returns the file contents, decompressed if the payload is compressed.
     ///
-    /// Payloads that are not compressed are returned as stored.
+    /// Unrecognized framing (including a truncated chain) returns stored bytes.
+    /// Recognized LZO failures and budget errors propagate. For a known envelope
+    /// use [Self::read_framed] to reject missing framing.
     pub fn read(&mut self, id: u32) -> Result<Vec<u8>> {
         let stored = self.read_stored(id)?;
-        match envelope::blocks(&stored) {
-            Some(blocks) => envelope::decode(&stored, &blocks),
+        match envelope::try_blocks(&stored, self.limits)? {
+            Some(blocks) => envelope::decode_chain(&stored, &blocks, self.limits),
             None => Ok(stored),
         }
+    }
+    /// Require a complete envelope even if the stored bytes could be raw.
+    pub fn read_framed(&mut self, id: u32) -> Result<Vec<u8>> {
+        envelope::decode_framed(&self.read_stored(id)?, self.limits)
     }
 }
 
@@ -217,15 +282,26 @@ impl<R> BigArchive<R> {
     /// Folder names and file name joined with `/`, for display.
     ///
     /// The parts come from the archive: do not use the result as a file system path unchecked.
-    pub fn path(&self, entry: &Entry) -> String {
-        let mut parts = vec![entry.name.as_str()];
+    pub fn path(&self, id: u32) -> Result<String> {
+        let entry = self.entry(id).ok_or(Error::UnknownId(id))?;
+        let mut parts = Vec::new();
+        parts.try_reserve(1)?;
+        parts.push(entry.name.as_str());
         let mut at = entry.directory;
         while let Some(i) = at {
+            parts.try_reserve(1)?;
             parts.push(&self.directories[i].name);
             at = self.directories[i].parent;
         }
-        parts.reverse();
-        parts.join("/")
+        let mut path = String::new();
+        for part in parts.into_iter().rev() {
+            path.try_reserve(part.len() + 1)?;
+            if !path.is_empty() {
+                path.push('/');
+            }
+            path.push_str(part);
+        }
+        Ok(path)
     }
 }
 
@@ -290,7 +366,7 @@ mod tests {
     #[test]
     fn lists_entries_with_folders() {
         let a = open(sample()).unwrap();
-        let paths: Vec<_> = a.entries().iter().map(|e| a.path(e)).collect();
+        let paths: Vec<_> = a.entries().iter().map(|e| a.path(e.id).unwrap()).collect();
         assert_eq!(paths, ["ROOT/Bin/one.bin", "ROOT/two.bin"]);
         let one = a.entry(0xFF00_0001).unwrap();
         assert_eq!((one.stored_len, one.modified), (10, 1_068_542_280));
@@ -344,5 +420,115 @@ mod tests {
         let at = FOLDERS + 84 * CAPACITY as usize;
         put(&mut bytes, at, 11);
         assert!(open(bytes).unwrap().read(0xFF00_0001).is_err());
+    }
+
+    #[test]
+    fn paths_resolve_only_local_ids() {
+        let a = open(sample()).unwrap();
+        let mut foreign = a.entries()[0].clone();
+        foreign.directory = Some(usize::MAX);
+        foreign.name.clear();
+        assert_eq!(a.path(foreign.id).unwrap(), "ROOT/Bin/one.bin");
+        assert!(matches!(a.path(9), Err(Error::UnknownId(9))));
+    }
+
+    #[test]
+    fn active_tables_and_record_budgets() {
+        let exact = Limits {
+            entries: 2,
+            directories: 2,
+            table_bytes: 352,
+            ..Limits::default()
+        };
+        for limits in [
+            Limits {
+                entries: 1,
+                ..exact
+            },
+            Limits {
+                directories: 1,
+                ..exact
+            },
+            Limits {
+                table_bytes: 351,
+                ..exact
+            },
+        ] {
+            assert!(matches!(
+                BigArchive::with_limits(Cursor::new(sample()), limits),
+                Err(Error::Limit(_))
+            ));
+        }
+        BigArchive::with_limits(Cursor::new(sample()), exact).unwrap();
+    }
+
+    #[test]
+    fn metadata_intersections_include_the_prefix() {
+        for pos in [0, 68, FILES - 4, FILES, FOLDERS, FOLDERS + 168 - 1] {
+            let mut b = sample();
+            put(&mut b, 68, pos as u32);
+            assert!(matches!(
+                open(b),
+                Err(Error::Invalid("resource overlaps active metadata"))
+            ));
+        }
+        let mut b = sample();
+        put(&mut b, 52, 64);
+        assert!(matches!(open(b), Err(Error::Unsupported(_))));
+        let mut b = sample();
+        put(&mut b, 68, (FOLDERS + 168) as u32);
+        put(&mut b, FILES, 0);
+        // The zero prefix starts exactly after the last active directory.
+        assert!(open(b)
+            .unwrap()
+            .read_stored(0xff00_0001)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn payload_aliases_and_partial_overlap_are_read_only() {
+        let start = FOLDERS + 84 * CAPACITY as usize;
+        for delta in [0, 4] {
+            let mut b = sample();
+            put(&mut b, 76, (start + delta) as u32);
+            let len = if delta == 0 { 10 } else { 2 };
+            put(&mut b, FILES + 84, len);
+            put(&mut b, start + delta, len);
+            let mut a = open(b).unwrap();
+            let x = a.read_stored(0xff00_0001).unwrap();
+            let y = a.read_stored(0xff00_0002).unwrap();
+            assert_eq!(x[delta..delta + len as usize], y);
+        }
+    }
+
+    #[test]
+    fn strict_and_automatic_reads_respect_limits() {
+        let mut a = open(sample()).unwrap();
+        assert!(a.read_framed(0xff00_0001).is_err());
+        assert_eq!(
+            a.read_framed(0xff00_0002).unwrap(),
+            a.read(0xff00_0002).unwrap()
+        );
+        let limits = Limits {
+            stored_bytes: 10,
+            ..Limits::default()
+        };
+        let mut a = BigArchive::with_limits(Cursor::new(sample()), limits).unwrap();
+        assert_eq!(a.read_stored(0xff00_0001).unwrap().len(), 10);
+        assert!(matches!(a.read(0xff00_0002), Err(Error::Limit(_))));
+        for limits in [
+            Limits {
+                decoded_bytes: 43,
+                ..Limits::default()
+            },
+            Limits {
+                blocks: 0,
+                ..Limits::default()
+            },
+        ] {
+            let mut a = BigArchive::with_limits(Cursor::new(sample()), limits).unwrap();
+            assert!(matches!(a.read(0xff00_0002), Err(Error::Limit(_))));
+        }
     }
 }

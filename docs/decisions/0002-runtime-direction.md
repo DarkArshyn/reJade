@@ -1,9 +1,12 @@
 # Architecture direction and evidence-driven roadmap
 
 Initial architecture decision: 2026-11-29.
-Last documentation review: 2026-12-12.
+Original documentation review: 2026-12-12.
+Archive boundary adopted: 2026-12-23.
 
-Code baseline: `fde2cd2`. Status: owner-authorized principles and proposed migration; **not an implemented redesign**.
+The approved fifth crate, [jade-archive](../formats/BIG.md#native-rust-reader), owns read-only BIG container access, resource indexing, stored bytes, supported POP envelopes and LZO1X decoding. This implements part of the second migration step. It has no dependencies on the other crates. Typed resource interpretation remains separate. The archive reader does not own jade-assets data, Session, simulation, PreparedFrame, the Vulkan presenter or the viewer. Keep prepared packages as the comparison path. Runtime integration and resource management require separate decisions.
+
+Original code baseline: `fde2cd2`. Status: owner-authorized principles and proposed migration; **not an implemented redesign**.
 
 This is the canonical planning document. The [developer guide](../../README-dev.md) owns commands and current workflows; the [engine guide](../../engine/README.md) owns current runtime usage; [observations](../observations/) own dated experimental evidence. This document separates today's architecture from proposed responsibilities and acceptance gates. No dates or completion percentages are forecast.
 
@@ -31,7 +34,7 @@ These principles belong here alongside their rationale. No AGENTS.md was found i
 
 ## Current architecture and concrete pressure points
 
-The [workspace manifest](../../engine/Cargo.toml) has four members, not the proposed eleven components. `jade-assets` and `jade-render` have no declared external dependencies. `jade-render-vulkan` depends on both, ash and window integration; `jade-viewer` depends on assets, Vulkan and winit. This declared graph has no crate cycle.
+The [workspace manifest](../../engine/Cargo.toml) has five members following the merge of [PrinceJunkie's PR #2](https://github.com/DarkArshyn/reJade/pull/2). `jade-assets` and `jade-render` have no declared external dependencies. `jade-render-vulkan` depends on both, ash and window integration; `jade-viewer` depends on assets, Vulkan and winit. This declared graph has no crate cycle.
 
 | Current code | Observed responsibility | Risk and bounded response to consider |
 | --- | --- | --- |
@@ -110,7 +113,7 @@ Steps 2-4 and 5 can progress independently where their contracts are verified. N
 | `jade-viewer` / future `rejade` executable | Keep the existing viewer as a diagnostic application. A separate runtime executable becomes useful once a reusable loading/runtime path exists, not before. |
 | ECS, physics engine, new scripting language | Deferred: none is required by current evidence; substituting an off-the-shelf solver could lose native behavior. |
 
-The proposed eleven-component layout is therefore not adopted mechanically. No new crate, dependency, runtime behavior or Cargo change is authorized by this documentation mission.
+The proposed eleven-component layout is therefore not adopted mechanically. The original documentation decision did not authorize implementation. The subsequent archive approval covers only the fifth crate described above and its workspace membership.
 
 ## Roadmap and acceptance gates
 

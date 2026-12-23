@@ -514,7 +514,7 @@ The current viewer doesn't directly load original game archives. BF/BIG extracti
 
 These tools contribute to the project's Jade Engine research but are not yet integrated as general-purpose native archive loaders.
 
-The separate [`jade-archive`](../docs/formats/BIG.md#native-rust-reader) crate reads BIG v37 archives natively. It returns decoded resource bytes and does not interpret them; no viewer path depends on it.
+The separate [`jade-archive`](../docs/formats/BIG.md#native-rust-reader) crate reads BIG v37 archives natively. Use `BigArchive::with_limits` for custom budgets, `read_stored` for exact bytes and `read_framed` when framing is required. Automatic `read` may return stored bytes for an unrecognized chain. Resolve display paths with `archive.path(id)?`. No viewer path depends on this reader. See the [hardening checks](../docs/observations/2026-12-23-big-reader-hardening.md).
 
 #### Vulkan rendering and materials
 

@@ -58,7 +58,7 @@ offset 12 is the number of folders.
 | 4 | Index of the next file in the same folder | Index of the last subfolder |
 | 8 | Index of the previous file in the same folder | Index of the next folder with the same parent |
 | 12 | Index of the containing folder | Index of the previous folder with the same parent |
-| 16 | Unix time in seconds (interpretation) | Index of the parent folder |
+| 16 | Possible Unix time in seconds (unconfirmed) | Index of the parent folder |
 | 20 | 64-byte name slot | 64-byte name slot |
 
 `FFFFFFFF` means none. Header offsets 44 and 48 repeat the file and folder
@@ -76,16 +76,50 @@ and opens the archive for reading only. Entries are selected by ID.
 `read_stored` returns the exact stored payload. `read` also decodes the
 [block envelope](POP-LZO.md).
 
-It refuses the whole archive if a table or payload lies outside the file, a
-name is invalid, an ID is repeated, or a folder link is out of range or cyclic.
-The PowerShell reader keeps such entries with a diagnostic, so it remains the
-tool for inspecting damaged or unknown archives. Overlapping blocks are not
-detected by the Rust reader.
+The Rust reader accepts one table with the index at byte 68. It checks active
+tables, file bounds, names, unique IDs, containing folders and parent links
+(including cycles). It does not validate sibling links, last-child fields,
+repeated header counts or the meaning of unknown words. It compares the full
+size word with the prefix at read time. A set high bit has no assigned meaning.
+
+For N files, D directories and capacity C, protected half-open ranges are
+[0, 68), [68, 68 + 8N), [68 + 8C, 68 + 8C + 84N) and
+[68 + 92C, 68 + 92C + 84D). Each resource includes its four-byte prefix,
+even for an empty payload. Intersection with any active range is rejected.
+Unused slots are not active metadata. Adjacent ranges, exact aliases and
+partial overlaps between resources are allowed. Each read checks its own
+bounds and prefix. This policy does not establish that aliases occur in Jade.
+
+Use `archive.path(id)?` for display only. The reader resolves the ID locally.
+`BigArchive::new` uses ReJade defaults. Override them with `with_limits`.
+They are policy choices for this reader, not properties of the format.
+
+| Budget | Default |
+| --- | ---: |
+| Active table bytes, excluding the fixed header | 64 MiB |
+| Files / directories | 500,000 / 100,000 |
+| Stored bytes per read | 64 MiB |
+| Blocks per envelope | 2,048 |
+| Decoded output per envelope | 256 MiB |
+
+Counts bound parsed metadata separately from temporary table buffers.
+Stored input, descriptors and output may coexist. Limits do not cap total
+process memory or the sum of results retained by a caller.
 
 The envelope is recognized without the `99 C0 FF EE` marker. The block chain
 must be consistent from the first byte and end with an explicit zero/zero pair;
 otherwise `read` returns the stored bytes. On the PC GOG archive this selects
-the same 3,302 resources as the marker probe.
+the same 3,302 resources as the marker probe. All had only zeros after the
+terminator. The reader ignores trailing bytes regardless of value. It limits
+decoded blocks to 128 KiB and checks stored lengths against the payload.
+
+Unrecognized framing includes truncated chains and cannot reliably distinguish
+damage from raw bytes. Use `read_framed` to require framing. Recognized LZO
+errors and budget failures propagate through both reads. `envelope::blocks`
+is a convenience probe that also returns None on a limit error. Use
+`try_blocks` to distinguish that error. `decode` requires the exact chain
+for the supplied bytes. For custom limits use `decode_framed`.
+See [independent checks](../observations/2026-12-23-big-reader-hardening.md).
 
 From `engine/`:
 

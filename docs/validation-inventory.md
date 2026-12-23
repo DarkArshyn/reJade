@@ -91,8 +91,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* Keep 151 Rust tests compiled across 25 files in the Windows inventory,
-  with 110 default tests and 41 ignored tests requiring private fixtures.
+* The Windows inventory contains 175 Rust tests across 29 files,
+  with 133 default tests and 42 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -127,14 +127,15 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-render-vulkan/src/frame_timing.rs | 1 | 0 |
 | crates/jade-render-vulkan/src/uv_motion.rs | 2 | 0 |
 | crates/jade-render-vulkan/src/window.rs | 2 | 0 |
-| crates/jade-archive/src/big.rs | 4 | 0 |
-| crates/jade-archive/src/envelope.rs | 3 | 0 |
-| crates/jade-archive/src/lzo.rs | 7 | 0 |
+| crates/jade-archive/src/big.rs | 9 | 0 |
+| crates/jade-archive/src/envelope.rs | 6 | 0 |
+| crates/jade-archive/src/lzo.rs | 8 | 0 |
 | crates/jade-archive/tests/original_archive.rs | 1 | 1 |
 
-The four `jade-archive` files were added on 2026-12-23 and are not part of the
-totals above. They hold 14 default tests and one ignored test. The crate also
-has one compile-only documentation example.
+The original contribution added 14 default tests and one ignored test.
+[Reader hardening](observations/2026-12-23-big-reader-hardening.md) added nine
+default tests. The totals include these files and exclude the compile-only
+documentation example.
 
 The viewer's main.rs contains ten test attributes. Windows compiles the
 locked-profile case and Unix compiles the dangling-profile case, so each

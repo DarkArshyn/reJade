@@ -92,18 +92,22 @@ impl Output<'_> {
 /// Decodes one block and appends exactly `decoded_len` bytes to `out`.
 ///
 /// The whole input must be consumed and end with the canonical `11 00 00` marker.
+/// The output of one call is limited to [crate::envelope::MAX_BLOCK].
 /// On error, `out` may hold part of the block.
 pub fn decompress(input: &[u8], decoded_len: usize, out: &mut Vec<u8>) -> Result<()> {
     let start = out.len();
+    let end = start
+        .checked_add(decoded_len)
+        .ok_or(Error::Limit("LZO output length"))?;
+    if decoded_len > crate::envelope::MAX_BLOCK {
+        return Err(Error::Limit("decoded LZO block"));
+    }
+    out.try_reserve_exact(decoded_len)?;
     let mut src = Input {
         data: input,
         pos: 0,
     };
-    let mut dst = Output {
-        out,
-        start,
-        end: start + decoded_len,
-    };
+    let mut dst = Output { out, start, end };
 
     // Literals copied by the previous instruction: 0 to 3, or 4 for "a longer run".
     let mut state = 0;
@@ -307,5 +311,16 @@ mod tests {
         );
         // A match must not reach into the previous block.
         assert!(decode(b"\x15ABCD\x50\x00", 7).is_err());
+    }
+
+    #[test]
+    fn bounded_append_preserves_existing_bytes() {
+        let mut out = vec![99];
+        for n in [usize::MAX, crate::envelope::MAX_BLOCK + 1] {
+            assert!(matches!(decompress(&[], n, &mut out), Err(Error::Limit(_))));
+            assert_eq!(out, [99]);
+        }
+        decompress(&[18, 42, 17, 0, 0], 1, &mut out).unwrap();
+        assert_eq!(out, [99, 42]);
     }
 }

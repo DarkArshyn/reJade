@@ -28,14 +28,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .write_all(&bytes)?;
         return Ok(());
     }
-    let mut listing = String::new();
+    let mut stdout = std::io::stdout().lock();
     for e in archive.entries() {
-        let path = archive.path(e);
-        listing += &format!("{:08x} {:>9} {path}\n", e.id, e.stored_len);
+        let path = archive.path(e.id)?;
+        if let Err(err) = writeln!(stdout, "{:08x} {:>9} {path}", e.id, e.stored_len) {
+            if err.kind() == ErrorKind::BrokenPipe {
+                return Ok(());
+            }
+            return Err(err.into());
+        }
     }
-    match std::io::stdout().write_all(listing.as_bytes()) {
-        // The reader, for example `head`, has seen enough.
-        Err(e) if e.kind() == ErrorKind::BrokenPipe => Ok(()),
-        result => Ok(result?),
-    }
+    Ok(())
 }
