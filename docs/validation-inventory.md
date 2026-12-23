@@ -191,6 +191,9 @@ public balcony tests and the private scheduling test.
 Verify the extended capture against its
 private manifest before running the scheduling test.
 
+The [lower-sphere follow-up](observations/2026-12-20-native-interactive-contact-activation.md)
+reports offline measurements on the Windows GOG build. It adds no tests.
+
 ## Explicit Python integration scripts
 
 34 files, outside unittest discovery. Prefix each name with
