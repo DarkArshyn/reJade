@@ -1,4 +1,4 @@
-//! Reads Jade Engine BIG archives, version 37: `prince.bf` from the PC release of
+//! Indexes POPData.BF and reads BIG v37 (prince.bf) from the PC GOG release of
 //! *Prince of Persia: The Sands of Time*.
 //!
 //! ```no_run
@@ -12,11 +12,13 @@
 //! # Ok(()) }
 //! ```
 //!
-//! The archive is only ever read. Entries are looked up by ID, the key the engine itself uses.
+//! The archive is only ever read. BIG entries are looked up by ID, the key the engine itself uses.
 //! See [Limits] for resource budgets. Automatic framing is not an integrity check.
 #![forbid(unsafe_code)]
 
 mod big;
+mod popdata;
+pub use popdata::{identify, Container, PopEntry, PopIndex};
 pub mod envelope;
 pub mod lzo;
 
@@ -27,7 +29,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 #[derive(Debug)]
 pub enum Error {
     Io(std::io::Error),
-    /// Not a BIG archive, or a version or table layout this reader does not know.
+    /// A different archive family, or a version or table layout this reader does not know.
     Unsupported(String),
     /// The archive contradicts itself.
     Invalid(&'static str),

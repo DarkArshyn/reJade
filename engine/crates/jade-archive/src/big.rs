@@ -51,6 +51,9 @@ pub struct BigArchive<R> {
     limits: Limits,
     entries: Vec<Entry>,
     directories: Vec<Directory>,
+    header: [u32; 17],
+    file_links: Vec<[u32; 2]>,
+    folder_links: Vec<[u32; 4]>,
     by_id: HashMap<u32, usize>,
 }
 
@@ -158,9 +161,12 @@ impl<R: Read + Seek> BigArchive<R> {
         let file_table = table(file_offset, file_len)?;
         let folder_table = table(folder_offset, folder_len)?;
 
+        let mut folder_links = Vec::new();
+        folder_links.try_reserve_exact(folders as usize)?;
         let mut directories = Vec::new();
         directories.try_reserve_exact(folders as usize)?;
         for record in folder_table.as_chunks::<RECORD>().0 {
+            folder_links.push(std::array::from_fn(|i| word(record, i)));
             directories.push(Directory {
                 parent: link(word(record, 4), folders)?,
                 name: name(record)?,
@@ -185,6 +191,8 @@ impl<R: Read + Seek> BigArchive<R> {
             }
         }
 
+        let mut file_links = Vec::new();
+        file_links.try_reserve_exact(files as usize)?;
         let mut entries = Vec::new();
         entries.try_reserve_exact(files as usize)?;
         let mut by_id = HashMap::new();
@@ -217,6 +225,7 @@ impl<R: Read + Seek> BigArchive<R> {
             if by_id.insert(entry.id, entries.len()).is_some() {
                 return Err(Error::Invalid("two entries share an ID"));
             }
+            file_links.push([word(record, 1), word(record, 2)]);
             entries.push(entry);
         }
         Ok(Self {
@@ -224,6 +233,9 @@ impl<R: Read + Seek> BigArchive<R> {
             limits,
             entries,
             directories,
+            header: std::array::from_fn(|i| word(&header, i)),
+            file_links,
+            folder_links,
             by_id,
         })
     }
@@ -267,6 +279,59 @@ impl<R: Read + Seek> BigArchive<R> {
 }
 
 impl<R> BigArchive<R> {
+    /// All 17 little-endian words, including uninterpreted fields.
+    pub fn header_words(&self) -> &[u32; 17] {
+        &self.header
+    }
+
+    /// Check the single-root lists observed in the PC GOG v37 profile.
+    /// This is deliberately separate from opening an archive.
+    pub fn validate_gog_index(&self) -> Result<()> {
+        if self.header[2..4] != self.header[11..13] {
+            return Err(Error::Invalid("inconsistent active counts"));
+        }
+        let root = self.header[5];
+        let Some(&[_, _, NONE, NONE]) = self.folder_links.get(root as usize) else {
+            return Err(Error::Invalid("invalid root or root siblings"));
+        };
+        if self.directories[root as usize].parent.is_some() {
+            return Err(Error::Invalid("root has a parent"));
+        }
+        // A reciprocal chain cannot revisit a node. Each list has a
+        // distinct owner. Total coverage therefore excludes orphans too.
+        let mut files = 0;
+        let mut folders = 1;
+        for (owner, &[mut file, mut folder, _, _]) in self.folder_links.iter().enumerate() {
+            let mut successor = NONE;
+            while file != NONE {
+                let Some(&[next, prev]) = self.file_links.get(file as usize) else {
+                    return Err(Error::Invalid("invalid file link"));
+                };
+                if next != successor || self.entries[file as usize].directory != Some(owner) {
+                    return Err(Error::Invalid("inconsistent file list"));
+                }
+                files += 1;
+                successor = file;
+                file = prev;
+            }
+            successor = NONE;
+            while folder != NONE {
+                let Some(&[_, _, next, prev]) = self.folder_links.get(folder as usize) else {
+                    return Err(Error::Invalid("invalid directory link"));
+                };
+                if next != successor || self.directories[folder as usize].parent != Some(owner) {
+                    return Err(Error::Invalid("inconsistent directory list"));
+                }
+                folders += 1;
+                successor = folder;
+                folder = prev;
+            }
+        }
+        if files != self.entries.len() || folders != self.directories.len() {
+            return Err(Error::Invalid("unlinked file or directory"));
+        }
+        Ok(())
+    }
     pub fn entries(&self) -> &[Entry] {
         &self.entries
     }
@@ -530,5 +595,51 @@ mod tests {
             let mut a = BigArchive::with_limits(Cursor::new(sample()), limits).unwrap();
             assert!(matches!(a.read(0xff00_0002), Err(Error::Limit(_))));
         }
+    }
+    fn profile_sample() -> Vec<u8> {
+        let mut b = sample();
+        put(&mut b, 44, 2);
+        put(&mut b, 48, 2);
+        b
+    }
+    #[test]
+    fn profile_checks_root_and_counts() {
+        let a = open(profile_sample()).unwrap();
+        a.validate_gog_index().unwrap();
+        assert_eq!(a.header_words()[1], 37);
+        for (at, value) in [(44, 3), (48, 1), (20, NONE), (20, 1), (FOLDERS + 8, 1)] {
+            let mut b = profile_sample();
+            put(&mut b, at, value);
+            assert!(open(b).unwrap().validate_gog_index().is_err());
+        }
+    }
+    #[test]
+    fn profile_checks_coverage_and_links() {
+        for (at, value) in [
+            (FOLDERS, 2),
+            (FOLDERS, NONE),
+            (FOLDERS + 4, NONE),
+            (FOLDERS + 4, 2),
+            (FILES + 8, 0),
+            (FILES + 4, 1),
+            (FILES + 12, 0),
+            (FOLDERS + 84 + 12, 1),
+            (FOLDERS + 84 + 8, 0),
+        ] {
+            let mut b = profile_sample();
+            put(&mut b, at, value);
+            assert!(open(b).unwrap().validate_gog_index().is_err());
+        }
+    }
+    #[test]
+    fn profile_accepts_reciprocal_file_chain() {
+        let mut b = profile_sample();
+        put(&mut b, FOLDERS + 84, NONE);
+        put(&mut b, FILES + 12, 0);
+        put(&mut b, FILES + 4, 1);
+        put(&mut b, FILES + 84 + 8, 0);
+        open(b.clone()).unwrap().validate_gog_index().unwrap();
+        put(&mut b, FILES + 4, NONE);
+        assert!(open(b).unwrap().validate_gog_index().is_err());
     }
 }

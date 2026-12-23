@@ -40,3 +40,26 @@ It does not claim protection against concurrent hostile filesystem changes.
 Unknowns: other BF variants, general filename encoding, compression in other
 archives, the semantics of EntryOffset/Unknown and archive reconstruction.
 Do not infer support for `prince.bf` from success on `POPData.BF`.
+
+## Native index
+
+In jade-archive, `identify(&mut reader, limits)` seeks to zero. A BIG
+signature and complete 68-byte header yield `Container::Big(version)`,
+even for unsupported versions. Only the [v37 reader](BIG.md#native-rust-reader)
+checks that layout. Versions 34 and 38 are unsupported. Short reads can
+return an I/O error. There is no POPData magic or version field in this
+profile. Without BIG magic the probe requires a complete valid POPData
+index. An unknown layout can fail a structural or budget check. A
+structural match cannot establish provenance. The final cursor position
+is unspecified.
+
+Use `PopIndex::with_limits(reader, limits)` to select this index directly.
+The PC GOG profile requires a nonempty table, printable ASCII names with
+one final NUL and nonempty text. Entry count follows from the byte extent.
+The first word of each record matched its table-relative position on this
+sample. It and the fourth word are retained without semantic checks.
+There is no demonstrated BIG-style key. Absolute ranges use 64-bit sums.
+Table bytes and entry count use the corresponding Limits fields. Payload
+budgets do not apply. Names are untrusted display metadata. No extraction,
+content validation or decoding is provided by this Rust index.
+See the [comparison](../observations/2026-12-23-native-archive-index.md).

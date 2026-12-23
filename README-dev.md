@@ -63,7 +63,7 @@ optional research dependency.
 | Task | Required setup |
 | --- | --- |
 | Native engine build and default Rust tests | [Rust and Vulkan prerequisites](engine/README.md#prerequisites) |
-| Native BIG v37 access | From engine/, run `cargo test --locked -p jade-archive`. See [reader limits and semantics](docs/formats/BIG.md#native-rust-reader) and [Windows validation](docs/observations/2026-12-23-big-reader-hardening.md). |
+| Native BIG v37 access and [POPData indexing](docs/formats/BF.md#native-index) | From engine/, run `cargo test --locked -p jade-archive`. See [reader limits and semantics](docs/formats/BIG.md#native-rust-reader) and [Windows validation](docs/observations/2026-12-23-big-reader-hardening.md). |
 | Archive inspection and managed decoding | [PowerShell](#powershell) |
 | Resource preparation | [PowerShell](#powershell) and [Python](#python) with the documented dependencies |
 | Python unit tests and comparisons | [Python](#python) with the required dependencies |

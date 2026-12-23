@@ -78,8 +78,8 @@ and opens the archive for reading only. Entries are selected by ID.
 
 The Rust reader accepts one table with the index at byte 68. It checks active
 tables, file bounds, names, unique IDs, containing folders and parent links
-(including cycles). It does not validate sibling links, last-child fields,
-repeated header counts or the meaning of unknown words. It compares the full
+(including cycles). Opening alone does not check sibling links, last-child
+fields or repeated counts. Unknown words remain uninterpreted. It compares the full
 size word with the prefix at read time. A set high bit has no assigned meaning.
 
 For N files, D directories and capacity C, protected half-open ranges are
@@ -169,3 +169,20 @@ hashes. EndOffset is exclusive. `Verified` describes copy integrity only.
 Existing outputs are never overwritten. An I/O failure may leave partial
 output; no verified manifest is written before copy verification succeeds.
 Use a fresh directory when retrying. Generated game resources remain local.
+
+## PC GOG index checks
+
+PrinceJunkie's reader and the [hardening work](../observations/2026-12-23-big-reader-hardening.md)
+remain the basis for BIG access. Call `archive.validate_gog_index()?` after
+opening to require the observed single-root layout. This checks counts at
+44 and 48 against 8 and 12, the root at 20, and complete reciprocal lists
+within each directory. It walks backwards from the last file and last
+child (folder offsets 0 and 4). Each next link must point to the successor
+already visited, starting with 0xFFFFFFFF. The initial element has no
+predecessor. File links are at 4 and 8, directory links at 8 and 12.
+The root has no siblings or parent. Disconnected entries fail coverage.
+This check is linear and reads no payloads.
+
+`header_words()` preserves all 17 little-endian words. Counts and links
+do not establish edition, timestamps or the meaning of the high size bit.
+See [family identification](BF.md#native-index) and the [Windows comparison](../observations/2026-12-23-native-archive-index.md).

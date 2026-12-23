@@ -91,8 +91,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* The Windows inventory contains 175 Rust tests across 29 files,
-  with 133 default tests and 42 ignored tests requiring private fixtures.
+* The Windows inventory contains 183 Rust tests across 31 files,
+  with 140 default tests and 43 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -127,14 +127,17 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-render-vulkan/src/frame_timing.rs | 1 | 0 |
 | crates/jade-render-vulkan/src/uv_motion.rs | 2 | 0 |
 | crates/jade-render-vulkan/src/window.rs | 2 | 0 |
-| crates/jade-archive/src/big.rs | 9 | 0 |
+| crates/jade-archive/src/big.rs | 12 | 0 |
 | crates/jade-archive/src/envelope.rs | 6 | 0 |
 | crates/jade-archive/src/lzo.rs | 8 | 0 |
+| crates/jade-archive/src/popdata.rs | 4 | 0 |
 | crates/jade-archive/tests/original_archive.rs | 1 | 1 |
+| crates/jade-archive/tests/popdata.rs | 1 | 1 |
 
 The original contribution added 14 default tests and one ignored test.
 [Reader hardening](observations/2026-12-23-big-reader-hardening.md) added nine
-default tests. The totals include these files and exclude the compile-only
+default tests. The [index follow-up](observations/2026-12-23-native-archive-index.md)
+adds seven default tests and one ignored test. The totals include these files and exclude the compile-only
 documentation example.
 
 The viewer's main.rs contains ten test attributes. Windows compiles the
@@ -261,9 +264,10 @@ rows still depend on bounded evidence. No retirement proposed.
 
 ## Ignored Rust matrix
 
-Every row belongs to jade-assets. The only ignored test outside it is
-`decodes_every_entry` in jade-archive; its [observation](observations/2026-12-23-native-big-reader.md)
-gives the input and command. From engine/ set each listed variable
+Every row belongs to jade-assets. The two ignored jade-archive tests
+are [decodes_every_entry](observations/2026-12-23-native-big-reader.md)
+and [indexes_original_popdata](observations/2026-12-23-native-archive-index.md).
+For the jade-assets rows, from engine/ set each listed variable
 to an absolute private path, then substitute the full first column in
 `cargo test -p jade-assets --lib MODULE::tests::NAME --locked -- --ignored --exact --color never`.
 Require one selected test. The names point to the source under

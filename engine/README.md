@@ -455,7 +455,7 @@ The Rust workspace has five crates. Their current boundaries are pragmatic proto
 
 | Crate | Responsibility |
 | --- | --- |
-| `jade-archive` | Read-only [BIG v37 access](../docs/formats/BIG.md#native-rust-reader): index, names, folders, block framing and LZO1X decoding. The viewer does not use it yet |
+| `jade-archive` | Read-only [BIG v37 access](../docs/formats/BIG.md#native-rust-reader): index, names, folders, block framing and LZO1X decoding. Separate [POPData index](../docs/formats/BF.md#native-index). The viewer does not use it yet |
 | `jade-assets` | Package loading and validation, CPU session and scene ownership, camera-relative movement, actor preparation and effect progression, mutable diagnostic state and native UI logic |
 | `jade-render` | Backend-independent adapter/probe diagnostics; not yet a general rendering contract |
 | `jade-render-vulkan` | Prepared frame consumption, GPU resources, pipelines, transfers, synchronization, swapchain recreation and presentation |
