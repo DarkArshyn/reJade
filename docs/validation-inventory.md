@@ -3,6 +3,8 @@
 See [developer commands](../README-dev.md#testing-and-validation).
 This inventory records the Windows pre-publication follow-up, the subsequent clean-checkout cross-platform validation and the current automated test inventory.
 
+See [downward support and vertical drift](observations/2026-12-23-native-support-and-vertical-drift.md) for the scope of the three support tests.
+
 Discovery counts, assertions, executed tests and passes are distinct.
 
 Historical pass counts are recorded in the [migration log](observations/2026-12-12-rejade-migration.md).
@@ -91,8 +93,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* The Windows inventory contains 183 Rust tests across 31 files,
-  with 140 default tests and 43 ignored tests requiring private fixtures.
+* The Windows inventory contains 186 Rust tests across 32 files,
+  with 143 default tests and 43 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -112,6 +114,7 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-assets/src/actor/step/turn.rs | 9 | 7 |
 | crates/jade-assets/src/actor/tsot_idle.rs | 2 | 0 |
 | crates/jade-assets/src/balcony.rs | 13 | 4 |
+| crates/jade-assets/src/support.rs | 3 | 0 |
 | crates/jade-assets/src/curtain_field.rs | 1 | 0 |
 | crates/jade-assets/src/fixtures.rs | 5 | 2 |
 | crates/jade-assets/src/flight.rs | 4 | 2 |

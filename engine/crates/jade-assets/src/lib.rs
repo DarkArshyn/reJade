@@ -40,6 +40,7 @@ pub mod rain;
 pub mod reflection;
 pub mod rido2;
 pub mod session;
+pub mod support;
 pub struct Scene {
     pub sword_mips: Option<native_mips::SwordMips>,
     pub reflection: Option<reflection::Reflection>,
