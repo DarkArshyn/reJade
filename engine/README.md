@@ -456,7 +456,7 @@ The Rust workspace has five crates. Their current boundaries are pragmatic proto
 | Crate | Responsibility |
 | --- | --- |
 | `jade-archive` | Read-only [BIG v37 access](../docs/formats/BIG.md#native-rust-reader): index, names, folders, block framing and LZO1X decoding. Separate [POPData index and stored reads](../docs/formats/BF.md#native-index). The viewer does not use it yet |
-| `jade-assets` | Package loading and validation, CPU session and scene ownership, camera-relative movement, actor preparation and effect progression, mutable diagnostic state and native UI logic |
+| `jade-assets` | Standalone resource access, package loading and validation, CPU session and scene ownership, camera-relative movement, actor preparation and effect progression, mutable diagnostic state and native UI logic |
 | `jade-render` | Backend-independent adapter/probe diagnostics; not yet a general rendering contract |
 | `jade-render-vulkan` | Prepared frame consumption, GPU resources, pipelines, transfers, synchronization, swapchain recreation and presentation |
 | `jade-viewer` | Window/event handling, input, session lifetime, native menu, diagnostics and viewer state |
@@ -514,7 +514,7 @@ The current viewer doesn't directly load original game archives. BF/BIG extracti
 
 These tools contribute to the project's Jade Engine research but are not yet integrated as general-purpose native archive loaders.
 
-The separate [`jade-archive`](../docs/formats/BIG.md#native-rust-reader) crate reads BIG v37 archives natively. Use `BigArchive::with_limits` for custom budgets, `read_stored` for exact bytes and `read_framed` when framing is required. Automatic `read` may return stored bytes for an unrecognized chain. Resolve display paths with `archive.path(id)?`. No viewer path depends on this reader. See the [hardening checks](../docs/observations/2026-12-23-big-reader-hardening.md).
+The separate [`jade-archive`](../docs/formats/BIG.md#native-rust-reader) crate reads BIG v37 archives natively. Use `BigArchive::with_limits` for custom budgets, `read_stored` for exact bytes and `read_framed` when framing is required. Automatic `read` may return stored bytes for an unrecognized chain. Resolve display paths with `archive.path(id)?`. The [standalone resource module](../docs/observations/2026-12-24-contextual-resource-access.md) in jade-assets uses this reader on demand. The viewer still opens prepared packages. See the [hardening checks](../docs/observations/2026-12-23-big-reader-hardening.md).
 
 #### Vulkan rendering and materials
 

@@ -5,6 +5,8 @@ This inventory records the Windows pre-publication follow-up, the subsequent cle
 
 See [downward support and vertical drift](observations/2026-12-23-native-support-and-vertical-drift.md) for the scope of the three support tests.
 
+See [contextual resource access](observations/2026-12-24-contextual-resource-access.md) for the scope of the five resource tests.
+
 Discovery counts, assertions, executed tests and passes are distinct.
 
 Historical pass counts are recorded in the [migration log](observations/2026-12-12-rejade-migration.md).
@@ -93,8 +95,8 @@ stress runs, integrations and binary comparisons separately.
   to 399. This was validated on macOS ARM64 on 2026-12-12.
   tests/reference/Build-LzoReference.ps1 and oracle.c need separate
   native tools and miniLZO for optional differential coverage.
-* The Windows inventory contains 188 Rust tests across 32 files,
-  with 145 default tests and 43 ignored tests requiring private fixtures.
+* The Windows inventory contains 193 Rust tests across 33 files,
+  with 150 default tests and 43 ignored tests requiring private fixtures.
   Default tests exercise CPU logic including renderer math, window
   policy, parsing and state. A workspace build needs its shader
   toolchain. The public Rust workspace suite has been validated from
@@ -124,6 +126,7 @@ stress runs, integrations and binary comparisons separately.
 | crates/jade-assets/src/palms.rs | 2 | 0 |
 | crates/jade-assets/src/rain.rs | 14 | 6 |
 | crates/jade-assets/src/reflection.rs | 1 | 0 |
+| crates/jade-assets/src/resources.rs | 5 | 0 |
 | crates/jade-assets/src/settings.rs | 3 | 0 |
 | crates/jade-assets/src/ui.rs | 4 | 0 |
 | crates/jade-render-vulkan/src/draw_order.rs | 6 | 0 |

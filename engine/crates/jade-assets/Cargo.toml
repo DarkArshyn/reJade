@@ -3,3 +3,6 @@ name = "jade-assets"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[dependencies]
+jade-archive = { path = "../jade-archive" }

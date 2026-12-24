@@ -1,4 +1,4 @@
-//! Bounded reader for the local research interchange format, not a native Jade decoder.
+//! Prepared assets, CPU session and standalone native resource access.
 use std::{
     io::{self, Read},
     path::Path,
@@ -38,6 +38,7 @@ pub mod native_mips;
 pub mod palms;
 pub mod rain;
 pub mod reflection;
+pub mod resources;
 pub mod rido2;
 pub mod session;
 pub mod support;

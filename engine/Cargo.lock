@@ -458,6 +458,9 @@ version = "0.1.0"
 [[package]]
 name = "jade-assets"
 version = "0.1.0"
+dependencies = [
+ "jade-archive",
+]
 
 [[package]]
 name = "jade-render"
